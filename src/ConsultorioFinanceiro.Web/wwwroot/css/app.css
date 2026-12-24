@@ -40,6 +40,10 @@ h1:focus { outline: none; }
 .btn:disabled { opacity: 0.6; cursor: default; }
 .btn-sec { background: transparent; color: var(--verde); }
 .btn-sec:hover { background: var(--verde-claro); color: var(--verde-escuro); }
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 0.5rem; }
+.btn svg { width: 1.2rem; height: 1.2rem; }
+.btn-pequeno { min-height: 36px; padding: 0.3rem 1rem; font-size: 0.9rem; }
+.acoes { display: flex; flex-wrap: wrap; gap: 0.75rem; }
 
 /* ---------- blocos ---------- */
 .marca { display: flex; align-items: center; gap: 0.5rem; font-size: 1.1rem; }
@@ -61,6 +65,25 @@ h1:focus { outline: none; }
     border: 1.5px solid var(--borda-campo); border-radius: 10px; background: var(--branco); color: var(--texto);
 }
 .formulario input.invalid { border-color: var(--erro); }
+
+/* ---------- passkeys ---------- */
+.alternativa { border-top: 1px solid var(--borda); padding-top: 1rem; }
+.alternativa summary { cursor: pointer; color: var(--verde); font-weight: 600; min-height: 44px; display: flex; align-items: center; }
+.alternativa .formulario { margin-top: 0.75rem; }
+.lista-passkeys { list-style: none; display: grid; gap: 0.6rem; }
+.lista-passkeys li {
+    display: flex; justify-content: space-between; align-items: center; gap: 1rem;
+    border: 1px solid var(--borda); border-radius: 10px; padding: 0.6rem 0.9rem;
+}
+.lista-passkeys li > div { display: grid; overflow-wrap: anywhere; }
+
+/* ---------- confirmação de identidade ---------- */
+.sobreposicao {
+    position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; padding: 1rem;
+    background: rgba(45, 58, 51, 0.45);
+}
+.dialogo { width: min(420px, 100%); box-shadow: var(--sombra); }
+.dialogo .btn { width: 100%; }
 
 /* ---------- telas sem menu ---------- */
 .tela-central { min-height: 100vh; min-height: 100dvh; display: grid; place-items: center; padding: 1rem; }

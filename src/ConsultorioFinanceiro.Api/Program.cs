@@ -29,22 +29,18 @@ builder.Services.AddHealthChecks().AddDbContextCheck<FinanceiroDbContext>();
 builder.Services.AddRateLimiter(o =>
 {
     o.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
-    // dificulta adivinhar a senha
+    // dificulta adivinhar a senha; além deste limite por IP, cada conta bloqueia sozinha depois de 10 erros
     o.AddPolicy(AcessoEndpoints.LimiteSenha, ctx => RateLimitPartition.GetFixedWindowLimiter(
-        IpDoVisitante(ctx),
+        Visitante.Ip(ctx),
         _ => new FixedWindowRateLimiterOptions
         {
             PermitLimit = builder.Configuration.GetValue("Acesso:TentativasPorMinuto", 5),
             Window = TimeSpan.FromMinutes(1),
         }));
-
-    // atrás de um proxy todos chegam com o IP dele; Proxy:HeaderIp diz em que header vem o IP do visitante.
-    // Só configure um header que o próprio proxy sobrescreva, senão o visitante pode forjá-lo.
-    string IpDoVisitante(HttpContext ctx) =>
-        builder.Configuration["Proxy:HeaderIp"] is { Length: > 0 } header && ctx.Request.Headers[header].FirstOrDefault() is { Length: > 0 } ip
-            ? ip
-            : ctx.Connection.RemoteIpAddress?.ToString() ?? "desconhecido";
 });
+
+// HSTS: um ano; o navegador passa a recusar HTTP para este endereço
+builder.Services.AddHsts(o => o.MaxAge = TimeSpan.FromDays(365));
 
 var app = builder.Build();
 
@@ -55,6 +51,8 @@ await using (var escopo = app.Services.CreateAsyncScope())
 
 if (args.Contains(ComandoRedefinirSenha.Nome))
     return await ComandoRedefinirSenha.ExecutarAsync(app.Services, Console.Out);
+if (args.Contains(ComandoVerificarRegistro.Nome))
+    return await ComandoVerificarRegistro.ExecutarAsync(app.Services, Console.Out);
 
 await using (var escopo = app.Services.CreateAsyncScope())
 {
@@ -62,7 +60,13 @@ await using (var escopo = app.Services.CreateAsyncScope())
         .CriarPrimeiraAsync(app.Configuration["Acesso:UsuarioInicial"], app.Configuration["Acesso:SenhaInicial"]);
     if (!temUsuaria)
         app.Logger.LogWarning("Nenhuma usuária cadastrada: defina Acesso__UsuarioInicial e Acesso__SenhaInicial para o primeiro acesso.");
+
+    var verificacao = await escopo.ServiceProvider.GetRequiredService<RegistroDeSeguranca>().VerificarAsync();
+    if (!verificacao.Integro)
+        app.Logger.LogCritical("O registro de segurança foi alterado ou tem buraco a partir do evento {Sequencia}.", verificacao.PrimeiraFalha);
 }
+if (app.Services.GetRequiredService<ProvedorFido2>().Fido is null)
+    app.Logger.LogWarning("Passkeys desligadas: defina Passkeys__RpId e Passkeys__Origens__0 para usá-las.");
 
 // a hospedagem recebe o HTTPS e repassa HTTP; só confie no aviso dela quando houver mesmo um proxy na frente
 if (app.Configuration.GetValue<bool>("Proxy:Ativo"))
@@ -78,29 +82,7 @@ app.UseStatusCodePages();
 if (!app.Environment.IsDevelopment())
     app.UseHsts();
 
-app.Use(async (ctx, proximo) =>
-{
-    var headers = ctx.Response.Headers;
-    headers.XContentTypeOptions = "nosniff";
-    headers.XFrameOptions = "DENY";
-    headers["Referrer-Policy"] = "no-referrer";
-
-    if (ctx.Request.Path.StartsWithSegments("/api"))
-    {
-        // depois de tudo, porque o login por cookie também escreve este header
-        ctx.Response.OnStarting(() =>
-        {
-            headers.CacheControl = "no-store";
-            return Task.CompletedTask;
-        });
-        if (!ctx.Request.IsHttps && !app.Environment.IsDevelopment())
-        {
-            await TypedResults.Problem("Acesse o sistema por HTTPS.", statusCode: StatusCodes.Status400BadRequest).ExecuteAsync(ctx);
-            return;
-        }
-    }
-    await proximo(ctx);
-});
+app.UsarCabecalhosDeSeguranca();
 
 app.UseRouting();
 app.UseRateLimiter();

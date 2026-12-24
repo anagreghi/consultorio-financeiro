@@ -7,34 +7,62 @@
     {
         <p class="aviso" role="status">@Acesso.Aviso</p>
     }
-    <EditForm Model="pedido" OnValidSubmit="EntrarAsync" class="formulario">
-        <DataAnnotationsValidator />
-        <label>
-            Usuário
-            <InputText @bind-Value="pedido.Usuario" autocomplete="username" autocapitalize="none" spellcheck="false" />
-            <ValidationMessage For="() => pedido.Usuario" />
-        </label>
-        <label>
-            Senha
-            <InputText @bind-Value="pedido.Senha" type="password" autocomplete="current-password" />
-            <ValidationMessage For="() => pedido.Senha" />
-        </label>
-        @if (erro is not null)
-        {
-            <p class="mensagem-erro" role="alert">@erro</p>
-        }
-        <button type="submit" class="btn" disabled="@ocupado">@(ocupado ? "Entrando…" : "Entrar")</button>
-    </EditForm>
+
+    <button type="button" class="btn" disabled="@ocupado" @onclick="EntrarComPasskeyAsync">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="8" cy="8" r="4" /><path d="M11 11l9 9M16 16l2-2M18 18l2-2" /></svg>
+        @(ocupado && comPasskey ? "Aguardando a passkey…" : "Entrar com passkey")
+    </button>
+    <p class="dica">Use a digital, o rosto ou o PIN do aparelho. Não precisa digitar o usuário.</p>
+    @if (erroPasskey is not null)
+    {
+        <p class="mensagem-erro" role="alert">@erroPasskey</p>
+    }
+
+    <details class="alternativa" open="@(erro is not null)">
+        <summary>Entrar com usuário e senha</summary>
+        <EditForm Model="pedido" OnValidSubmit="EntrarAsync" class="formulario">
+            <DataAnnotationsValidator />
+            <label>
+                Usuário
+                <InputText @bind-Value="pedido.Usuario" autocomplete="username webauthn" autocapitalize="none" spellcheck="false" />
+                <ValidationMessage For="() => pedido.Usuario" />
+            </label>
+            <label>
+                Senha
+                <InputText @bind-Value="pedido.Senha" type="password" autocomplete="current-password" />
+                <ValidationMessage For="() => pedido.Senha" />
+            </label>
+            @if (erro is not null)
+            {
+                <p class="mensagem-erro" role="alert">@erro</p>
+            }
+            <button type="submit" class="btn btn-sec" disabled="@ocupado">@(ocupado && !comPasskey ? "Entrando…" : "Entrar com a senha")</button>
+        </EditForm>
+    </details>
 </TelaCentral>
 
 @code {
     private readonly EntrarRequest pedido = new();
-    private bool ocupado;
-    private string? erro;
+    private bool ocupado, comPasskey;
+    private string? erro, erroPasskey;
+
+    private async Task EntrarComPasskeyAsync()
+    {
+        (ocupado, comPasskey, erro, erroPasskey) = (true, true, null, null);
+        try
+        {
+            await Acesso.EntrarComPasskeyAsync();
+        }
+        catch (FalhaDaApiException e)
+        {
+            erroPasskey = e.Message;
+        }
+        ocupado = false;
+    }
 
     private async Task EntrarAsync()
     {
-        (ocupado, erro) = (true, null);
+        (ocupado, comPasskey, erro, erroPasskey) = (true, false, null, null);
         try
         {
             await Acesso.EntrarAsync(pedido);

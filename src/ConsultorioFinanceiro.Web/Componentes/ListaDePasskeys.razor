@@ -1,0 +1,121 @@
+@using System.Globalization
+@inject EstadoDeAcesso Acesso
+
+@if (carregando)
+{
+    <p class="dica" role="status">Carregando…</p>
+}
+else if (passkeys.Count == 0)
+{
+    <p class="dica">Nenhuma passkey cadastrada. Com ela você entra com a digital, o rosto ou o PIN do aparelho, sem digitar senha.</p>
+}
+else
+{
+    <ul class="lista-passkeys">
+        @foreach (var p in passkeys)
+        {
+            <li>
+                <div>
+                    <strong>@p.Nome</strong>
+                    <small class="dica">
+                        Criada em @Data(p.CriadaEmUtc) · @(p.UsadaEmUtc is { } usada ? $"usada em {Data(usada)}" : "ainda não usada")
+                        @(p.Sincronizada ? " · sincronizada na nuvem" : "")
+                    </small>
+                </div>
+                <button type="button" class="btn btn-sec btn-pequeno" disabled="@ocupado" @onclick="() => RemoverAsync(p)"
+                        aria-label="@($"Remover a passkey {p.Nome}")">Remover</button>
+            </li>
+        }
+    </ul>
+}
+
+@if (suportado)
+{
+    <EditForm Model="campos" OnValidSubmit="CadastrarAsync" class="formulario">
+        <DataAnnotationsValidator />
+        <label>
+            Nome da nova passkey
+            <InputText @bind-Value="campos.Nome" placeholder="Ex.: celular, notebook" maxlength="@RegrasDePasskey.TamanhoDoNome" />
+            <ValidationMessage For="() => campos.Nome" />
+        </label>
+        <button type="submit" class="btn" disabled="@ocupado">@(ocupado ? "Aguardando…" : "Adicionar passkey")</button>
+    </EditForm>
+}
+else
+{
+    <p class="dica">Este navegador não oferece passkeys.</p>
+}
+@if (erro is not null)
+{
+    <p class="mensagem-erro" role="alert">@erro</p>
+}
+@if (aviso is not null)
+{
+    <p class="aviso" role="status">@aviso</p>
+}
+
+@code {
+    private List<PasskeyResponse> passkeys = [];
+    private Campos campos = new();
+    private bool carregando = true, ocupado, suportado;
+    private string? erro, aviso;
+
+    [Inject] private Passkeys Navegador { get; set; } = default!;
+
+    protected override async Task OnInitializedAsync()
+    {
+        suportado = await Navegador.DisponivelAsync();
+        await CarregarAsync();
+    }
+
+    private async Task CarregarAsync()
+    {
+        try
+        {
+            passkeys = await Acesso.ListarPasskeysAsync();
+        }
+        catch (FalhaDaApiException e)
+        {
+            erro = e.Message;
+        }
+        carregando = false;
+    }
+
+    private Task CadastrarAsync() => ExecutarAsync(async () =>
+    {
+        await Acesso.CadastrarPasskeyAsync(campos.Nome!.Trim());
+        campos = new();
+        aviso = "Passkey adicionada. Na próxima vez, use \"Entrar com passkey\".";
+    });
+
+    private Task RemoverAsync(PasskeyResponse p) => ExecutarAsync(async () =>
+    {
+        await Acesso.RemoverPasskeyAsync(p.Id);
+        aviso = $"A passkey \"{p.Nome}\" foi removida. Apague-a também do aparelho ou do gerenciador de senhas.";
+    });
+
+    private async Task ExecutarAsync(Func<Task> acao)
+    {
+        (ocupado, erro, aviso) = (true, null, null);
+        try
+        {
+            await acao();
+            await CarregarAsync();
+        }
+        catch (FalhaDaApiException e)
+        {
+            erro = e.Message;
+        }
+        ocupado = false;
+    }
+
+    private static string Data(DateTime utc) =>
+        DateTime.SpecifyKind(utc, DateTimeKind.Utc).ToLocalTime().ToString("dd/MM/yyyy 'às' HH:mm", CultureInfo.InvariantCulture);
+
+    private sealed class Campos
+    {
+        [Required(ErrorMessage = "Dê um nome para a passkey, como o nome do aparelho.")]
+        [StringLength(RegrasDePasskey.TamanhoDoNome, ErrorMessage = "O nome tem no máximo 60 caracteres.")]
+        public string? Nome { get; set; }
+    }
+}

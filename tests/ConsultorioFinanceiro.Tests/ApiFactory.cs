@@ -1,4 +1,5 @@
 using System.Net.Http.Json;
+using ConsultorioFinanceiro.Api.Acesso;
 using ConsultorioFinanceiro.Contratos;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
@@ -15,6 +16,8 @@ public sealed class ApiFactory : WebApplicationFactory<Program>
     public const string Usuario = "psicologa.teste";
     public const string SenhaInicial = "senha-inicial-de-teste";
     public const string SenhaDefinitiva = "senha-definitiva-de-teste";
+    public const string RpId = "localhost";
+    public const string Origem = "https://localhost";
 
     // no futuro, para que o cliente HTTP (que usa o relógio real) não descarte o cookie como vencido
     public static readonly DateTimeOffset Inicio = new(2040, 1, 10, 12, 0, 0, TimeSpan.Zero);
@@ -33,20 +36,29 @@ public sealed class ApiFactory : WebApplicationFactory<Program>
     public string Pasta { get; }
     public FakeTimeProvider Relogio { get; } = new(Inicio);
 
+    /// <summary>Substitui a consulta ao Have I Been Pwned: os testes não saem para a internet.</summary>
+    public VazadasDeTeste Vazadas { get; } = new();
+
     /// <summary>Um aparelho: guarda os próprios cookies e acessa por HTTPS.</summary>
     public HttpClient NovoAparelho() => CreateClient(new() { BaseAddress = new Uri("https://localhost"), AllowAutoRedirect = false });
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.UseEnvironment("Testing");
+        // fora de Development os arquivos do site só existem depois do publish; aqui vêm direto do projeto Web
+        builder.UseStaticWebAssets();
         builder.UseSetting("Dados:Pasta", Pasta);
         builder.UseSetting("Acesso:UsuarioInicial", Usuario);
         builder.UseSetting("Acesso:SenhaInicial", SenhaInicial);
         builder.UseSetting("Acesso:TentativasPorMinuto", "1000");
+        builder.UseSetting("Passkeys:RpId", RpId);
+        builder.UseSetting("Passkeys:Origens:0", Origem);
         builder.ConfigureServices(services =>
         {
             services.RemoveAll<TimeProvider>();
             services.AddSingleton<TimeProvider>(Relogio);
+            services.RemoveAll<IVerificadorDeSenhaVazada>();
+            services.AddSingleton<IVerificadorDeSenhaVazada>(Vazadas);
         });
     }
 
@@ -61,6 +73,21 @@ public sealed class ApiFactory : WebApplicationFactory<Program>
     }
 }
 
+/// <summary>Senhas "vazadas" para os testes; nenhuma consulta sai para a internet.</summary>
+public sealed class VazadasDeTeste : IVerificadorDeSenhaVazada
+{
+    public const string SenhaVazada = "senha-que-ja-vazou-123";
+
+    public List<string> Consultadas { get; } = [];
+
+    public Task<bool> EstaVazadaAsync(string senha, CancellationToken ct)
+    {
+        lock (Consultadas)
+            Consultadas.Add(senha);
+        return Task.FromResult(senha == SenhaVazada);
+    }
+}
+
 internal static class Aparelho
 {
     /// <summary>POST como o site faz: busca o token antifalsificação e o envia no cabeçalho.</summary>
@@ -71,6 +98,17 @@ internal static class Aparelho
         pedido.Headers.Add(TokenResponse.Cabecalho, token!.Token);
         return await http.SendAsync(pedido);
     }
+
+    public static async Task<HttpResponseMessage> ApagarAsync(this HttpClient http, string rota)
+    {
+        var token = await http.GetFromJsonAsync<TokenResponse>("/api/acesso/token");
+        using var pedido = new HttpRequestMessage(HttpMethod.Delete, rota);
+        pedido.Headers.Add(TokenResponse.Cabecalho, token!.Token);
+        return await http.SendAsync(pedido);
+    }
+
+    public static Task<HttpResponseMessage> ReautenticarAsync(this HttpClient http, string senha) =>
+        http.GravarAsync("/api/acesso/reautenticar", new ReautenticarRequest { Senha = senha });
 
     public static Task<HttpResponseMessage> EntrarAsync(this HttpClient http, string senha, string usuario = ApiFactory.Usuario) =>
         http.GravarAsync("/api/acesso/entrar", new EntrarRequest { Usuario = usuario, Senha = senha });

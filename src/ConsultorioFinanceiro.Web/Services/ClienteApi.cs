@@ -11,6 +11,9 @@ public class FalhaDaApiException(string mensagem, Exception? causa = null) : Exc
 /// <summary>O acesso venceu, foi encerrado ou não existe.</summary>
 public sealed class SemAcessoException(string mensagem) : FalhaDaApiException(mensagem);
 
+/// <summary>A ação é sensível e o servidor quer a senha ou a passkey de novo antes de executá-la.</summary>
+public sealed class ReautenticacaoNecessariaException(string mensagem) : FalhaDaApiException(mensagem);
+
 /// <summary>Chamadas à API, com o token antifalsificação nas que gravam e os erros traduzidos.</summary>
 public sealed class ClienteApi(HttpClient http)
 {
@@ -19,6 +22,8 @@ public sealed class ClienteApi(HttpClient http)
     public Task<T> LerAsync<T>(string rota) => EnviarAsync<T>(HttpMethod.Get, rota, null);
 
     public Task<T> GravarAsync<T>(string rota, object? corpo = null) => EnviarAsync<T>(HttpMethod.Post, rota, corpo);
+
+    public Task ApagarAsync(string rota) => EnviarAsync<object?>(HttpMethod.Delete, rota, null);
 
     private async Task<T> EnviarAsync<T>(HttpMethod metodo, string rota, object? corpo)
     {
@@ -42,10 +47,13 @@ public sealed class ClienteApi(HttpClient http)
             if (resposta.StatusCode == HttpStatusCode.TooManyRequests)
                 throw new FalhaDaApiException("Muitas tentativas. Aguarde um minuto.");
 
-            var mensagem = await MensagemDeErroAsync(resposta);
-            throw resposta.StatusCode == HttpStatusCode.Unauthorized
-                ? new SemAcessoException(mensagem)
-                : new FalhaDaApiException(mensagem);
+            var (mensagem, tipo) = await MensagemDeErroAsync(resposta);
+            throw resposta.StatusCode switch
+            {
+                HttpStatusCode.Unauthorized => new SemAcessoException(mensagem),
+                HttpStatusCode.Forbidden when tipo == TiposDeProblema.ReautenticacaoNecessaria => new ReautenticacaoNecessariaException(mensagem),
+                _ => new FalhaDaApiException(mensagem),
+            };
         }
         catch (Exception e) when (e is HttpRequestException or OperationCanceledException or JsonException)
         {
@@ -53,15 +61,17 @@ public sealed class ClienteApi(HttpClient http)
         }
     }
 
-    private static async Task<string> MensagemDeErroAsync(HttpResponseMessage resposta)
+    private static async Task<(string Mensagem, string? Tipo)> MensagemDeErroAsync(HttpResponseMessage resposta)
     {
-        if ((int)resposta.StatusCode >= 500)
-            return "O sistema encontrou um erro. Tente de novo em instantes.";
-        var problema = await resposta.Content.ReadFromJsonAsync<Problema>();
-        return problema?.Errors?.Values.SelectMany(e => e).FirstOrDefault()
+        // 503 vem com mensagem própria (ex.: passkeys não configuradas); os outros 5xx não mostram detalhe interno
+        if ((int)resposta.StatusCode >= 500 && resposta.StatusCode != HttpStatusCode.ServiceUnavailable)
+            return ("O sistema encontrou um erro. Tente de novo em instantes.", null);
+        var problema = resposta.Content.Headers.ContentLength == 0 ? null : await resposta.Content.ReadFromJsonAsync<Problema>();
+        var mensagem = problema?.Errors?.Values.SelectMany(e => e).FirstOrDefault()
             ?? problema?.Detail
             ?? "Confira os dados e tente de novo.";
+        return (mensagem, problema?.Type);
     }
 
-    private sealed record Problema(string? Detail, Dictionary<string, string[]>? Errors);
+    private sealed record Problema(string? Type, string? Detail, Dictionary<string, string[]>? Errors);
 }

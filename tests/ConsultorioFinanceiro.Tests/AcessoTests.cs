@@ -142,15 +142,15 @@ public sealed class AcessoTests : IDisposable
     }
 
     [Fact]
-    public async Task Acesso_vence_com_8_horas_sem_uso_e_o_uso_renova_o_prazo()
+    public async Task Acesso_vence_com_15_minutos_sem_uso_e_o_uso_renova_o_prazo()
     {
         await EntrarComSenhaDefinitivaAsync();
-        foreach (var horas in new[] { 1, 7.9, 7.9 })
+        foreach (var minutos in new[] { 5, 14, 14 })
         {
-            _api.Relogio.Advance(TimeSpan.FromHours(horas));
+            _api.Relogio.Advance(TimeSpan.FromMinutes(minutos));
             Confere(HttpStatusCode.OK, await _http.GetAsync(Eu));
         }
-        _api.Relogio.Advance(ConfiguracaoDeAcesso.Validade + TimeSpan.FromMinutes(1));
+        _api.Relogio.Advance(ConfiguracaoDeAcesso.TempoOcioso + TimeSpan.FromMinutes(1));
         Confere(HttpStatusCode.Unauthorized, await _http.GetAsync(Eu));
     }
 
@@ -170,10 +170,19 @@ public sealed class AcessoTests : IDisposable
     [Fact]
     public async Task Cookies_sao_protegidos_e_respostas_nao_ficam_em_cache()
     {
+        var token = await _http.GetAsync("/api/acesso/token");
         var resposta = await _http.EntrarAsync(ApiFactory.SenhaInicial);
-        var cookie = Assert.Single(resposta.Headers.GetValues("Set-Cookie"), c => c.StartsWith("consultorio-acesso=")).ToLowerInvariant();
-        foreach (var atributo in new[] { "httponly", "secure", "samesite=strict" })
-            Assert.Contains(atributo, cookie);
+        var cookies = token.Headers.GetValues("Set-Cookie").Concat(resposta.Headers.GetValues("Set-Cookie")).ToList();
+        foreach (var nome in new[] { ConfiguracaoDeAcesso.CookieDeAcesso, ConfiguracaoDeAcesso.CookieCsrf })
+        {
+            // __Host-: o navegador só aceita com Secure, Path=/ e sem Domain
+            Assert.StartsWith("__Host-", nome);
+            var cookie = cookies.First(c => c.StartsWith(nome + "=")).ToLowerInvariant();
+            foreach (var atributo in new[] { "httponly", "secure", "samesite=strict", "path=/" })
+                Assert.Contains(atributo, cookie);
+            Assert.DoesNotContain("domain=", cookie);
+        }
+        Assert.DoesNotContain(cookies, c => c.StartsWith("consultorio-"));
 
         foreach (var r in new[] { resposta, await _http.GetAsync(Eu), await _http.GetAsync(RotaQualquer) })
             Assert.Equal("no-store", r.Headers.CacheControl?.ToString());
@@ -191,7 +200,7 @@ public sealed class AcessoTests : IDisposable
     {
         await EntrarComSenhaDefinitivaAsync();
         var entrada = await _http.EntrarAsync(ApiFactory.SenhaDefinitiva);
-        var cookie = entrada.Headers.GetValues("Set-Cookie").Single(c => c.StartsWith("consultorio-acesso=")).Split(';')[0];
+        var cookie = entrada.Headers.GetValues("Set-Cookie").Single(c => c.StartsWith(ConfiguracaoDeAcesso.CookieDeAcesso + "=")).Split(';')[0];
 
         using var reiniciada = new ApiFactory(_api.Pasta);
         using var http = reiniciada.CreateClient(new() { BaseAddress = new Uri("https://localhost"), HandleCookies = false });

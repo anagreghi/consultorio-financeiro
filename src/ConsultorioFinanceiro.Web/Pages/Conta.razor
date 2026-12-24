@@ -6,13 +6,24 @@
 <h1>Conta</h1>
 <div class="grade">
     <section class="cartao">
+        <h2>Passkeys</h2>
+        <p class="dica">A forma mais segura de entrar: não pode ser adivinhada nem usada num site falso.</p>
+        <ListaDePasskeys />
+    </section>
+    <section class="cartao">
         <h2>Trocar a senha</h2>
         <FormularioDeSenha />
     </section>
     <section class="cartao">
-        <h2>Acesso neste aparelho</h2>
+        <h2>Sessões</h2>
         <p>Você entrou como <strong>@Acesso.Atual?.Usuario</strong>.</p>
-        <p class="dica">O acesso termina depois de 8 horas sem uso. Em um computador compartilhado, saia ao terminar.</p>
-        <BotaoSair />
+        <p class="dica">
+            O acesso termina depois de 15 minutos sem uso e, em qualquer caso, 12 horas depois da entrada. Em um
+            computador compartilhado, saia ao terminar. Se perdeu um aparelho, encerre todas as sessões.
+        </p>
+        <div class="acoes">
+            <BotaoSair />
+        </div>
+        <BotaoSairDeTodos />
     </section>
 </div>

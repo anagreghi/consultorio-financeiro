@@ -9,8 +9,8 @@
     </label>
     <label>
         Nova senha
-        <InputText @bind-Value="campos.Nova" type="password" autocomplete="new-password" />
-        <small class="dica">Pelo menos @RegrasDeSenha.Minimo caracteres. Uma frase fácil de lembrar funciona bem.</small>
+        <InputText @bind-Value="campos.Nova" type="password" autocomplete="new-password" maxlength="128" />
+        <small class="dica">De @RegrasDeSenha.Minimo a @RegrasDeSenha.Maximo caracteres. Uma frase fácil de lembrar funciona bem; não precisa de símbolos. Senhas que já vazaram na internet são recusadas.</small>
         <ValidationMessage For="() => campos.Nova" />
     </label>
     <label>
@@ -57,7 +57,7 @@
 
         [Required(ErrorMessage = "Informe a nova senha.")]
         [StringLength(RegrasDeSenha.Maximo, MinimumLength = RegrasDeSenha.Minimo,
-            ErrorMessage = "A nova senha precisa ter de 10 a 200 caracteres.")]
+            ErrorMessage = "A nova senha precisa ter de 15 a 128 caracteres.")]
         public string? Nova { get; set; }
 
         [Required(ErrorMessage = "Repita a nova senha.")]

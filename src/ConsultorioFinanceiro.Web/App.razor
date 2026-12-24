@@ -35,6 +35,11 @@ else
     </Router>
 }
 
+@if (Acesso.AguardandoConfirmacao)
+{
+    <ConfirmarIdentidade />
+}
+
 @code {
     private bool carregando = true;
     private string? erro;

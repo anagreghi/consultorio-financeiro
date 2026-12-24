@@ -1,0 +1,37 @@
+@inject EstadoDeAcesso Acesso
+
+@if (confirmando)
+{
+    <p class="aviso" role="status">Isso encerra o acesso em todos os aparelhos, inclusive neste. Continuar?</p>
+    <div class="acoes">
+        <button type="button" class="btn" disabled="@ocupado" @onclick="EncerrarAsync">Sim, encerrar todas</button>
+        <button type="button" class="btn btn-sec" disabled="@ocupado" @onclick="() => confirmando = false">Não</button>
+    </div>
+}
+else
+{
+    <button type="button" class="btn btn-sec" @onclick="() => confirmando = true">Encerrar todas as sessões</button>
+}
+@if (erro is not null)
+{
+    <p class="mensagem-erro" role="alert">@erro</p>
+}
+
+@code {
+    private bool confirmando, ocupado;
+    private string? erro;
+
+    private async Task EncerrarAsync()
+    {
+        (ocupado, erro) = (true, null);
+        try
+        {
+            await Acesso.SairDeTodosAsync();
+        }
+        catch (FalhaDaApiException e)
+        {
+            erro = e.Message;
+        }
+        ocupado = false;
+    }
+}

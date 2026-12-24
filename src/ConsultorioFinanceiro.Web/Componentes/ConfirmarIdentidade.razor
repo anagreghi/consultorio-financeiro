@@ -1,0 +1,50 @@
+@* Aparece por cima da tela quando uma ação sensível pede a senha ou a passkey de novo. *@
+@inject EstadoDeAcesso Acesso
+
+<div class="sobreposicao">
+    <section class="cartao dialogo" role="dialog" aria-modal="true" aria-labelledby="confirmar-titulo">
+        <h2 id="confirmar-titulo">Confirme que é você</h2>
+        <p class="dica">Esta ação é sensível. Por segurança, confirme sua identidade (vale por 10 minutos).</p>
+
+        <button type="button" class="btn" disabled="@ocupado" @onclick="ComPasskeyAsync">Confirmar com passkey</button>
+
+        <EditForm Model="campos" OnValidSubmit="ComSenhaAsync" class="formulario">
+            <DataAnnotationsValidator />
+            <label>
+                Ou digite sua senha
+                <InputText @bind-Value="campos.Senha" type="password" autocomplete="current-password" />
+                <ValidationMessage For="() => campos.Senha" />
+            </label>
+            @if (erro is not null)
+            {
+                <p class="mensagem-erro" role="alert">@erro</p>
+            }
+            <button type="submit" class="btn btn-sec" disabled="@ocupado">Confirmar com a senha</button>
+        </EditForm>
+        <button type="button" class="btn btn-sec" disabled="@ocupado" @onclick="Acesso.CancelarConfirmacao">Cancelar</button>
+    </section>
+</div>
+
+@code {
+    private readonly ReautenticarRequest campos = new();
+    private bool ocupado;
+    private string? erro;
+
+    private Task ComPasskeyAsync() => ExecutarAsync(Acesso.ConfirmarComPasskeyAsync);
+
+    private Task ComSenhaAsync() => ExecutarAsync(() => Acesso.ConfirmarComSenhaAsync(campos.Senha!));
+
+    private async Task ExecutarAsync(Func<Task> acao)
+    {
+        (ocupado, erro) = (true, null);
+        try
+        {
+            await Acesso.ProtegidoAsync(acao);
+        }
+        catch (FalhaDaApiException e)
+        {
+            erro = e.Message;
+        }
+        ocupado = false;
+    }
+}
