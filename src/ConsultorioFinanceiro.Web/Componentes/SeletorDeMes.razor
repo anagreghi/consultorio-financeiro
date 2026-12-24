@@ -1,7 +1,7 @@
-<div class="mes" role="group" aria-label="Mês">
-    <button type="button" class="btn btn-sec" aria-label="Mês anterior" disabled="@(Mes is null)" @onclick="() => MudarAsync(-1)">‹</button>
-    <strong aria-live="polite">@(Mes is { } mes ? Formatos.Mes(mes) : "Todos os meses")</strong>
-    <button type="button" class="btn btn-sec" aria-label="Próximo mês" disabled="@(Mes is null)" @onclick="() => MudarAsync(1)">›</button>
+<div class="mes" role="group" aria-label="@(PorAno ? "Ano" : "Mês")">
+    <button type="button" class="btn btn-sec" aria-label="@(PorAno ? "Ano anterior" : "Mês anterior")" disabled="@(Mes is null)" @onclick="() => MudarAsync(-1)">‹</button>
+    <strong aria-live="polite">@(Mes is not { } mes ? "Todos os meses" : PorAno ? mes.Year.ToString() : Formatos.Mes(mes))</strong>
+    <button type="button" class="btn btn-sec" aria-label="@(PorAno ? "Próximo ano" : "Próximo mês")" disabled="@(Mes is null)" @onclick="() => MudarAsync(1)">›</button>
 </div>
 
 @code {
@@ -9,5 +9,8 @@
     [Parameter] public DateOnly? Mes { get; set; }
     [Parameter] public EventCallback<DateOnly?> MesChanged { get; set; }
 
-    private Task MudarAsync(int meses) => MesChanged.InvokeAsync(RegrasDeCobranca.Competencia(Mes!.Value).AddMonths(meses));
+    /// <summary>Anda de ano em ano.</summary>
+    [Parameter] public bool PorAno { get; set; }
+
+    private Task MudarAsync(int passo) => MesChanged.InvokeAsync(RegrasDeCobranca.Competencia(Mes!.Value).AddMonths(PorAno ? passo * 12 : passo));
 }

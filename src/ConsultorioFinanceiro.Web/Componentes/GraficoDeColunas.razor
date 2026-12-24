@@ -1,0 +1,99 @@
+@using System.Globalization
+
+<figure class="grafico">
+    <figcaption>
+        <span class="dica">Valores em reais</span>
+        @if (Series.Count > 1)
+        {
+            @foreach (var s in Series)
+            {
+                <span class="legenda"><i class="@s.Cor"></i>@s.Nome</span>
+            }
+        }
+    </figcaption>
+    <div class="grafico-area">
+        <div class="eixo" aria-hidden="true">
+            @foreach (var m in marcas)
+            {
+                <span style="bottom:@Porcento(Altura(m))">@Escala.Curto(m)</span>
+            }
+        </div>
+        <div class="desenho" style="max-width:@(Colunas.Count * 5.5m)rem" @onmouseleave="() => ativa = null">
+            <svg width="100%" height="100%" role="img" aria-label="@($"{Titulo}. Os valores estão na tabela abaixo.")">
+                @foreach (var m in marcas)
+                {
+                    <line class="@(m == 0 ? "base" : "grade-linha")" x1="0" x2="100%" y1="@Porcento(100 - Altura(m))" y2="@Porcento(100 - Altura(m))" />
+                }
+                @for (var i = 0; i < Colunas.Count; i++)
+                {
+                    <g class="@(ativa == i ? "coluna ativa" : "coluna")">
+                        @for (var s = 0; s < Series.Count; s++)
+                        {
+                            var altura = Altura(Series[s].Valores[i]);
+                            @if (altura > 0)
+                            {
+                                // o svg interno corta o arredondado de baixo: a barra fica reta na base
+                                <svg x="@Porcento(X(i, s))" y="@Porcento(100 - altura)" width="@Porcento(Largura)" height="@Porcento(altura)">
+                                    <rect class="@Series[s].Cor" width="100%" height="100%" rx="3" />
+                                    <rect class="@Series[s].Cor" y="50%" width="100%" height="50%" />
+                                </svg>
+                            }
+                        }
+                    </g>
+                }
+            </svg>
+            <div class="alvos">
+                @for (var i = 0; i < Colunas.Count; i++)
+                {
+                    var n = i;
+                    <button type="button" @key="n" aria-label="@Leitura(n)" @onmouseenter="() => ativa = n" @onfocus="() => ativa = n" @onblur="() => ativa = null" @onclick="() => ativa = n"></button>
+                }
+            </div>
+            @if (ativa is { } a && a < Colunas.Count)
+            {
+                var centro = (a + 0.5m) * 100 / Colunas.Count;
+                <div class="leitura" style="left:@Porcento(centro);transform:translateX(-@Porcento(centro))" aria-hidden="true">
+                    <span>@Colunas[a].Nome</span>
+                    @foreach (var s in Series)
+                    {
+                        <span><i class="@s.Cor"></i><strong>@Formatos.Moeda(s.Valores[a])</strong> @s.Nome.ToLowerInvariant()</span>
+                    }
+                </div>
+            }
+        </div>
+        <div class="rotulos @(Colunas.Count == 12 ? "doze" : null)" style="max-width:@(Colunas.Count * 5.5m)rem" aria-hidden="true">
+            @foreach (var c in Colunas)
+            {
+                <span>@c.Curto[..1]<b>@c.Curto[1..]</b></span>
+            }
+        </div>
+    </div>
+</figure>
+
+@code {
+    public sealed record Coluna(string Curto, string Nome);
+
+    /// <param name="Cor">Classe do CSS que pinta a barra e a legenda.</param>
+    public sealed record Serie(string Nome, string Cor, IReadOnlyList<long> Valores);
+
+    [Parameter, EditorRequired] public string Titulo { get; set; } = "";
+    [Parameter, EditorRequired] public IReadOnlyList<Coluna> Colunas { get; set; } = [];
+
+    /// <summary>Uma ou duas séries, lado a lado, na mesma escala.</summary>
+    [Parameter, EditorRequired] public IReadOnlyList<Serie> Series { get; set; } = [];
+
+    private IReadOnlyList<long> marcas = [0];
+    private int? ativa;
+
+    protected override void OnParametersSet() => marcas = Escala.Marcas(Series.SelectMany(s => s.Valores).DefaultIfEmpty(0).Max());
+
+    // só posições na tela; os valores seguem em centavos inteiros
+    private decimal Altura(long valor) => valor * 100m / marcas[^1];
+    private decimal Faixa => 100m / Colunas.Count;
+    private decimal Largura => Faixa * (Series.Count == 1 ? 0.3m : 0.28m);
+    private decimal X(int coluna, int serie) => Faixa * (coluna + 0.5m) + (Series.Count == 1 ? -Largura / 2 : serie == 0 ? -Largura - Faixa * 0.04m : Faixa * 0.04m);
+
+    private string Leitura(int i) => $"{Colunas[i].Nome}: " + string.Join(", ", Series.Select(s => $"{s.Nome.ToLowerInvariant()} {Formatos.Moeda(s.Valores[i])}"));
+
+    private static string Porcento(decimal valor) => valor.ToString("0.###", CultureInfo.InvariantCulture) + "%";
+}

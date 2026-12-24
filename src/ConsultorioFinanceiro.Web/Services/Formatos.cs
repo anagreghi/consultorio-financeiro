@@ -27,6 +27,9 @@ public static partial class Formatos
     /// <summary>Ex.: "janeiro de 2040".</summary>
     public static string Mes(DateOnly data) => $"{Meses[data.Month - 1]} de {data.Year}";
 
+    /// <summary>Ex.: "jan".</summary>
+    public static string MesCurto(DateOnly data) => Meses[data.Month - 1][..3];
+
     /// <summary>Ex.: "ter, 10/01".</summary>
     public static string DiaCurto(DateOnly data) => $"{DiasCurtos[(int)data.DayOfWeek]}, {data.Day:00}/{data.Month:00}";
 

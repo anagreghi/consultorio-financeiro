@@ -161,6 +161,59 @@ h1:focus { outline: none; }
 .parcelas li > * { min-width: 0; }
 .parcelas .cabecalho { grid-column: 1 / -1; min-height: 44px; }
 
+/* ---------- painel ---------- */
+/* o par foi conferido para daltonismo e contraste; as cores das modalidades ficam só nas modalidades */
+.cor-produzido { --barra: #1b6b40; }
+.cor-recebido { --barra: #d07f5c; }
+.painel { display: grid; gap: 1.25rem; min-width: 0; transition: opacity 0.15s; }
+.painel > * { min-width: 0; }
+.painel.atualizando { opacity: 0.55; }
+.painel h3 { font-size: 1rem; }
+.indicadores { display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; }
+.indicadores .cartao { padding: 0.9rem 1rem; gap: 0.2rem; align-content: space-between; min-width: 0; }
+.indicadores dt { color: var(--suave); font-size: 0.88rem; }
+.indicadores dd { font-size: 1.15rem; font-weight: 700; white-space: nowrap; }
+.grafico { display: grid; gap: 0.75rem; min-width: 0; }
+.grafico figcaption { display: flex; flex-wrap: wrap; gap: 0.25rem 1.25rem; align-items: center; }
+.legenda { display: inline-flex; align-items: center; gap: 0.4rem; font-size: 0.92rem; }
+.legenda i { width: 0.75rem; height: 0.75rem; border-radius: 3px; background: var(--barra); }
+.grafico-area { display: grid; grid-template: 200px auto / 3rem minmax(0, 1fr); gap: 0.4rem 0.4rem; }
+.eixo { position: relative; color: var(--suave); font-size: 0.76rem; }
+.eixo span { position: absolute; right: 0; transform: translateY(50%); white-space: nowrap; line-height: 1; }
+.desenho { position: relative; height: 200px; }
+.desenho > svg { display: block; overflow: visible; }
+.desenho line { stroke: var(--borda); stroke-width: 1; }
+.desenho .base { stroke: var(--borda-campo); }
+.desenho rect { fill: var(--barra); stroke: none; }
+.coluna { transition: opacity 0.1s; }
+.desenho:has(.ativa) .coluna:not(.ativa) { opacity: 0.45; }
+.alvos { position: absolute; inset: 0; display: flex; }
+.alvos button { flex: 1; min-width: 0; background: none; border: 0; cursor: default; }
+.alvos button:focus-visible { outline-offset: -2px; }
+.rotulos { grid-column: 2; display: flex; color: var(--suave); font-size: 0.76rem; }
+.rotulos span { flex: 1; min-width: 0; text-align: center; }
+.rotulos.doze b { display: none; } /* no celular cabe só a inicial do mês */
+.rotulos b { font-weight: inherit; }
+.leitura {
+    position: absolute; bottom: calc(100% - 3.2rem); z-index: 5; display: grid; gap: 0.1rem; padding: 0.5rem 0.75rem; pointer-events: none;
+    white-space: nowrap; font-size: 0.88rem; background: var(--branco); border: 1px solid var(--borda); border-radius: 10px; box-shadow: var(--sombra);
+}
+.leitura span { color: var(--suave); }
+.leitura strong { color: var(--texto); }
+.leitura i { display: inline-block; width: 0.9rem; height: 3px; margin-right: 0.4rem; vertical-align: middle; background: var(--barra); }
+.modalidades { list-style: none; display: grid; gap: 1rem; }
+.modalidades li { display: grid; gap: 0.3rem; }
+.modalidades strong { margin-left: auto; }
+.modalidades small { color: var(--suave); }
+.barra { display: block; stroke: none; }
+.barra .trilho { fill: var(--areia); }
+.barra .valor-da-barra { fill: var(--ponto); }
+.tabela { overflow-x: auto; }
+.tabela table { width: 100%; border-collapse: collapse; font-size: 0.82rem; font-variant-numeric: tabular-nums; }
+.tabela caption { text-align: left; }
+.tabela th, .tabela td { padding: 0.45rem 0.25rem; border-top: 1px solid var(--borda); text-align: right; white-space: nowrap; }
+.tabela th:first-child { text-align: left; }
+
 /* ---------- valores ---------- */
 .numeros { display: grid; gap: 0.3rem; font-variant-numeric: tabular-nums; }
 .numeros div { display: flex; justify-content: space-between; gap: 1rem; }
@@ -217,6 +270,10 @@ summary { cursor: pointer; font-weight: 600; color: var(--verde); min-height: 44
     .pagaveis li { grid-template-columns: 1fr 12rem; align-items: center; }
     .pagaveis .aplicado { padding: 0; }
     .so-computador { display: block; }
+    .indicadores { grid-template-columns: repeat(4, 1fr); }
+    .indicadores dd { font-size: 1.4rem; }
+    .rotulos.doze b { display: inline; }
+    .tabela table { font-size: 0.95rem; }
     .filtros-iguais { grid-template-columns: repeat(4, 1fr); }
     .mes { justify-content: start; }
     .mes strong { min-width: 12rem; }

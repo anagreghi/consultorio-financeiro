@@ -3,8 +3,8 @@
 Sistema web de **controle financeiro e registro de atendimentos** para uma psicóloga autônoma, no computador e no
 celular. Uso individual: uma única usuária.
 
-**Situação:** fase 4 de 7. Já funcionam o login, o cadastro de pacientes, os valores dos convênios com reajuste por data, o
-registro de sessões, com faltas e guias, e os recebimentos. O painel entra na fase 5.
+**Situação:** fase 5 de 7. Já funcionam o login, o cadastro de pacientes, os valores dos convênios com reajuste por data, o
+registro de sessões, com faltas e guias, os recebimentos e o painel. A importação e a exportação do Excel entram na fase 6.
 
 ## Tecnologias
 
@@ -77,6 +77,9 @@ porque fora dele o login só funciona por HTTPS.
 - A competência é o mês do atendimento, ou o do vencimento, no caso da parcela. A data do recebimento é outro campo
 - O vencimento padrão fica em `RegrasDeCobranca`, no projeto `Contratos`: mês seguinte, no dia combinado ou no último
 - Um recebimento pode pagar várias cobranças. O que sobra é crédito de quem pagou
+- No painel, a produção conta no mês do atendimento, ou do vencimento, no caso da parcela de avaliação. O recebido conta no
+  dia em que o dinheiro entrou, e o crédito ainda não usado fica na modalidade de quem pagou. Pendente e em atraso são vistos
+  de hoje e não se sobrepõem. O banco soma por mês e modalidade; `Painel` monta os quadros
 - "Hoje" segue o fuso `America/Sao_Paulo`, em `Calendario`
 
 ## Configuração

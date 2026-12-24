@@ -3,6 +3,39 @@
 Além dos testes automáticos, cada fase é percorrida com o sistema rodando, do ponto de vista de quem usa, só com dados
 fictícios. Este arquivo registra o que foi conferido. O aceite final é da usuária.
 
+## Fase 5: painel, 24/12/2026
+
+**Ambiente:** imagem Docker em modo de produção, com HTTPS, no Chromium em 375 px e 1280 px. O banco veio da fase 3, só com
+dados fictícios. Os percursos das fases 3 e 4 foram repetidos na versão nova.
+
+| Conferido | Resultado |
+| --- | --- |
+| O painel abre logo após entrar, no mês atual: bruto de R$ 1.713,50, líquido de R$ 1.698,34 e 5 atendimentos | Certo |
+| Pagamento registrado aparece em recebido e sai do pendente | Certo |
+| Sessão de dois meses atrás conta na produção daquele mês e entra no atraso | Certo |
+| Avaliação entra por parcela: a entrada no mês atual e as próximas na previsão | Certo |
+| Tocar em uma coluna do gráfico mostra o mês e os dois valores | Certo |
+| No ano, o total, a soma das modalidades e a soma da tabela mensal são iguais | Certo |
+| Filtro de modalidade recalcula indicadores e valores a receber | Certo |
+| Ano sem registros aparece zerado | Certo |
+| Com 5 anos e 15.000 sessões, os totais são iguais aos calculados fora do sistema | Certo |
+
+**Tempo com 5 anos e 3.000 sessões por ano** (na máquina de desenvolvimento, com servidor e navegador juntos):
+
+| O quê | Tempo |
+| --- | --- |
+| Calcular o painel, no servidor | cerca de 0,1 s |
+| Trocar de mês para ano, até a tela mudar | menos de 0,1 s |
+| Recarregar a página inteira até o painel aparecer | 1,2 s |
+| Abrir a lista de sessões ou a de cobranças | menos de 0,3 s |
+
+Na hospedagem, some o tempo da internet e a diferença de máquina. A medição será repetida na fase 7.
+
+**Corrigido durante a homologação:** as barras dos gráficos tinham contornos indevidos, e no celular os nomes dos meses se
+encostavam.
+
+**Não conferido:** aparelhos reais, Safari e Firefox.
+
 ## Fase 4: recebimentos, 24/12/2026
 
 **Ambiente:** o mesmo da fase 3: imagem Docker em modo de produção, com HTTPS, no Chromium em 375 px e 1280 px. O banco

@@ -6,7 +6,10 @@
     /// <summary>Quando informado, a etiqueta mostra o tipo. O atendimento inicial tem cor própria.</summary>
     [Parameter] public TipoDeAtendimento? Tipo { get; set; }
 
-    private string Classe => Tipo == TipoDeAtendimento.Inicial ? "cor-inicial" : Modalidade switch
+    private string Classe => Tipo == TipoDeAtendimento.Inicial ? "cor-inicial" : ClasseDa(Modalidade);
+
+    /// <summary>A cor de cada modalidade, a mesma em etiquetas e gráficos.</summary>
+    public static string ClasseDa(Modalidade modalidade) => modalidade switch
     {
         Modalidade.Particular => "cor-particular",
         Modalidade.AvaliacaoNeuropsicologica => "cor-avaliacao",
