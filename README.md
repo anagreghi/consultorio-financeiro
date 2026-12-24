@@ -3,12 +3,13 @@
 Sistema web de **controle financeiro e registro de atendimentos** para uma psicóloga autônoma, no computador e no
 celular. Uso individual: uma única usuária.
 
-**Situação:** fase 1 de 7 (base). Já funcionam o login, a troca de senha e a estrutura das telas. O cadastro de
-pacientes e os valores entram na fase 2.
+**Situação:** fase 1 de 7 (base). Já funcionam o login com passkey ou senha, a troca de senha, o controle das sessões
+e a estrutura das telas. O cadastro de pacientes e os valores entram na fase 2.
 
 ## Tecnologias
 
-C# · .NET 10 · ASP.NET Core Minimal APIs · Blazor WebAssembly · EF Core com SQLite · xUnit · Docker · GitHub Actions
+C# · .NET 10 · ASP.NET Core Minimal APIs · Blazor WebAssembly · EF Core com SQLite · WebAuthn/FIDO2 (Fido2) ·
+Argon2id (libsodium) · xUnit · Docker · GitHub Actions
 
 ## Estrutura
 
@@ -22,7 +23,7 @@ tests/ConsultorioFinanceiro.Tests/    testes de integração, com banco isolado 
 ## Rodar no computador
 
 Requer o [.NET SDK 10](https://dotnet.microsoft.com/download). No primeiro uso, defina a conta inicial (a senha
-precisa ter pelo menos 10 caracteres):
+precisa ter de 15 a 128 caracteres):
 
 ```powershell
 # PowerShell
@@ -38,7 +39,9 @@ Acesso__UsuarioInicial="seu-usuario" Acesso__SenhaInicial="uma-senha-provisoria"
 ```
 
 Abra http://localhost:5200 e entre. O sistema pede a troca da senha no primeiro acesso. Depois disso as duas variáveis
-não são mais usadas e podem ser removidas. A documentação da API fica em `/docs`, só no ambiente de desenvolvimento.
+não são mais usadas e podem ser removidas. Em **Conta**, cadastre uma passkey: daí em diante, use "Entrar com
+passkey". O perfil de desenvolvimento (`launchSettings.json`) já configura as passkeys para `localhost:5200`. A
+documentação da API fica em `/docs`, só no ambiente de desenvolvimento.
 
 O banco e as chaves do login ficam em `src/ConsultorioFinanceiro.Api/dados`, fora do git.
 
@@ -55,6 +58,7 @@ docker build -t consultorio-financeiro .
 docker run -p 8080:8080 -v consultorio-dados:/data \
   -e ASPNETCORE_ENVIRONMENT=Development \
   -e Acesso__UsuarioInicial=seu-usuario -e Acesso__SenhaInicial=uma-senha-provisoria \
+  -e Passkeys__RpId=localhost -e Passkeys__Origens__0=http://localhost:8080 \
   consultorio-financeiro
 ```
 
@@ -63,15 +67,22 @@ porque fora dele o login só funciona por HTTPS.
 
 ## Configuração
 
+Tudo por variável de ambiente (ou pelo cofre de segredos da hospedagem). Nenhum valor real vai para o código nem para o
+git.
+
 | Variável | Para que serve |
 | --- | --- |
-| `Acesso__UsuarioInicial` e `Acesso__SenhaInicial` | Criam a conta no primeiro início. Ignoradas se já houver uma |
+| `Acesso__UsuarioInicial` e `Acesso__SenhaInicial` | Criam a conta no primeiro início. Ignoradas se já houver uma. A senha precisa ter de 15 a 128 caracteres |
+| `Acesso__TentativasPorMinuto` | Limite de tentativas de login por IP e por minuto (padrão 5) |
+| `Passkeys__RpId` | Domínio do site, sem `https://` nem porta (ex.: o domínio que a hospedagem der). Vazio desliga as passkeys |
+| `Passkeys__Origens__0`, `Passkeys__Origens__1`... | Endereços completos de onde o site é aberto (`https://` + domínio, sem barra no fim). Precisam ser do domínio de `Passkeys__RpId` |
 | `Dados__Pasta` | Onde ficam o banco e as chaves do login. Na imagem Docker, `/data` |
 | `Proxy__Ativo` | `true` quando a hospedagem recebe o HTTPS e repassa HTTP para o contêiner |
-| `Proxy__HeaderIp` | Header em que a hospedagem informa o IP do visitante, usado no limite de tentativas |
+| `Proxy__HeaderIp` | Header em que a hospedagem informa o IP do visitante, usado no limite de tentativas e no registro de segurança |
 
 A hospedagem precisa de **disco persistente** em `/data` e de **HTTPS**. O passo a passo de publicação, backup e
-restauração será escrito na fase 7.
+restauração será escrito na fase 7. Atenção: trocar o domínio do site invalida as passkeys cadastradas (elas são
+presas ao `Passkeys__RpId`); a senha continua funcionando para cadastrar novas.
 
 ## Senha esquecida
 
@@ -81,17 +92,98 @@ Não há tela nem e-mail de recuperação. Quem administra a hospedagem executa,
 docker exec NOME_DO_CONTEINER dotnet ConsultorioFinanceiro.Api.dll redefinir-senha
 ```
 
-O comando mostra uma senha provisória, encerra os acessos abertos e obriga a troca na próxima entrada. Sem Docker:
+O comando mostra uma senha provisória, encerra os acessos abertos, desfaz um bloqueio por tentativas e obriga a troca
+na próxima entrada. As passkeys continuam valendo. Sem Docker:
 `dotnet run --project src/ConsultorioFinanceiro.Api -- redefinir-senha`.
+
+Para conferir se o registro de segurança foi adulterado: `dotnet ConsultorioFinanceiro.Api.dll verificar-registro`
+(sai com código 2 se a corrente de hashes estiver quebrada). A mesma conferência roda a cada início do sistema.
 
 ## Segurança
 
-- Senha guardada só como hash (`PasswordHasher` do ASP.NET Core)
-- Cookie de acesso `HttpOnly`, `Secure` e `SameSite=Strict`, que vence com 8 horas sem uso
-- Trocar a senha encerra os acessos nos outros aparelhos
-- Toda rota da API exige login por padrão, menos a entrada e `/health`. Os arquivos do site são públicos e não contêm dados
-- Token antifalsificação (CSRF) em todas as rotas que gravam
-- No máximo 5 tentativas de senha por minuto, por IP
-- Respostas da API com `Cache-Control: no-store`
-- As chaves do login ficam sem criptografia própria em `/data`: quem lê esse disco lê também o banco, então o acesso a
-  ele deve ser restrito
+Segue o padrão de segurança adotado nos projetos, baseado em OWASP Top 10:2025, OWASP ASVS 5.0 nível 2,
+NIST SP 800-63B-4 e LGPD. O sistema guarda dados financeiros ligados a atendimentos de saúde, então o padrão vale
+inteiro. Item por item:
+
+**1. Login**
+- **Passkey (WebAuthn/FIDO2) é a entrada principal**: botão "Entrar com passkey" na tela de entrada, sem digitar o
+  usuário (credencial descobrível). A verificação do usuário (digital, rosto ou PIN do aparelho) é obrigatória; o
+  servidor guarda só a chave pública, o contador de assinaturas e o nome dado pela usuária. Biblioteca `Fido2`
+  (fido2-net-lib), sem converter o sistema para o ASP.NET Identity.
+- Cadastro e remoção de passkeys em **Conta**, só com login completo e identidade confirmada nos últimos 10 minutos.
+- **Senha como alternativa**: de 15 a 128 caracteres, sem regras de composição e sem troca periódica forçada.
+- Senha nova conferida contra senhas vazadas no **Have I Been Pwned** (API de faixa, k-anonymity: só os 5 primeiros
+  caracteres hexadecimais do SHA-1 saem do servidor, com `Add-Padding`). Se a API não responder em 3 segundos, a senha
+  é aceita e fica um aviso no log. A senha inicial não passa por essa conferência porque é provisória.
+- **Hash Argon2id** (libsodium, pelo pacote NSec, que já vem com a biblioteca FIDO2), com os parâmetros da OWASP:
+  19 MiB, 2 passagens, 1 linha; formato PHC. Hashes antigos (PBKDF2 do ASP.NET) são refeitos em Argon2id no próximo
+  login, sem a usuária perceber. Escolhi a libsodium em vez de uma implementação em C# puro porque é a referência mais
+  usada e auditada, é cerca de 10 vezes mais rápida com os mesmos parâmetros e não acrescenta dependência nova.
+- Sem SMS.
+- **Limite por IP** (5 tentativas por minuto) **e por conta**: 10 senhas erradas seguidas bloqueiam a senha por 15
+  minutos, com aviso na tela. Usuário inexistente recebe exatamente as mesmas respostas, inclusive o bloqueio. A
+  passkey continua funcionando durante o bloqueio, então quem tenta adivinhar a senha não consegue trancar a dona do
+  lado de fora.
+
+**2. Acesso mínimo**: toda rota da API exige login completo por padrão (quem for pública precisa dizer
+`AllowAnonymous`); com a senha provisória, só a troca de senha funciona. A remoção de passkey confere a dona na
+própria consulta ao banco (sem IDOR). Os arquivos do site são públicos e não contêm dados.
+
+**3. Sessão**
+- Cookie `__Host-consultorio-acesso`: `HttpOnly`, `Secure`, `SameSite=Strict`, `Path=/`, sem `Domain`. O token
+  antifalsificação (CSRF) usa `__Host-consultorio-csrf` e vai em toda rota que grava.
+- Termina com **15 minutos sem uso** e, em qualquer caso, **12 horas depois da entrada** (o início fica gravado no
+  cookie e é conferido a cada pedido; reautenticar não estende esse prazo).
+- **Reautenticação** (senha ou passkey nos últimos 10 minutos) antes de ações sensíveis: trocar a senha, cadastrar ou
+  remover passkey. O filtro `ExigirAutenticacaoRecente()` serve para qualquer rota futura (exportar, excluir, mudar
+  dados bancários); a tela pede a confirmação e repete a ação sozinha.
+- "Sair" apaga o cookie; "**Encerrar todas as sessões**" troca o selo da conta e derruba todos os aparelhos. Trocar a
+  senha também encerra os outros aparelhos.
+- Em desenvolvimento (`http://localhost`) os cookies ficam sem o prefixo `__Host-`, que exige HTTPS.
+
+**4. Transporte e segredos**: fora do desenvolvimento a API recusa HTTP e envia HSTS de um ano. Segredos só por
+variável de ambiente ou cofre da hospedagem.
+
+**5. Registro**: tabela `EventosDeSeguranca`, só-inclusão (gatilhos no banco recusam UPDATE e DELETE), com corrente
+de hashes: cada evento guarda o SHA-256 do anterior mais o próprio conteúdo. Eventos: login ok e com falha (senha ou
+passkey), bloqueio, reautenticação, saída, saída de todos, troca e redefinição de senha, passkey cadastrada e
+removida. Guarda data, tipo, usuária, IP e um detalhe curto; nunca senha, token, CPF ou o usuário digitado numa
+tentativa errada (às vezes é a senha no campo errado). A verificação roda a cada início e pelo comando
+`verificar-registro`.
+
+**6. Código e dependências**: versões exatas de todos os pacotes; actions do GitHub travadas pelo commit. No CI:
+testes, `dotnet list package --vulnerable --include-transitive` (falha com qualquer pacote vulnerável), CodeQL
+(`security-extended`), gitleaks no histórico inteiro, SBOM CycloneDX da imagem Docker como artefato, e Dependabot para
+NuGet, actions e imagem Docker. Consultas ao banco só pelo EF Core (parametrizadas).
+
+**7. Configuração**: CSP estrita (`script-src 'self' 'wasm-unsafe-eval'`, sem `unsafe-inline` nem `unsafe-eval`,
+`frame-ancestors 'none'`, `object-src 'none'`); o site não tem script nem estilo inline, e a ponte com o WebAuthn é o
+módulo `wwwroot/js/passkeys.js`. Também `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`,
+`Permissions-Policy` (passkeys só neste endereço; câmera, microfone, localização etc. desligados),
+`Cross-Origin-Opener-Policy`, CORS fechado (nenhuma origem liberada), erros sem detalhe interno e `Cache-Control:
+no-store` nas respostas da API.
+
+**8/9. Dados e LGPD**: nesta fase o banco guarda só a conta, as passkeys e o registro de segurança. O IP fica no
+registro por segurança (interesse legítimo); os dados de pacientes chegam na fase 2, com o mínimo necessário. As
+chaves que protegem o cookie ficam sem criptografia própria em `/data`: quem lê esse disco lê também o banco, então o
+acesso a ele deve ser restrito.
+
+### Limites
+
+O que ainda não está feito, e por quê:
+
+- **Backup imutável** (cópia que nem quem administra a hospedagem consegue apagar ou alterar): entra com o passo a
+  passo de publicação e backup, na fase 7.
+- **Âncora do registro de segurança**: a corrente de hashes mostra alteração ou remoção no meio, mas não a remoção dos
+  últimos eventos por quem tem acesso ao arquivo do banco. Guardar o último hash fora do servidor (junto do backup
+  imutável) fecha isso na fase 7.
+- **DAST antes de cada versão** (varredura do sistema no ar, como o OWASP ZAP): precisa de um ambiente publicado;
+  entra na fase 7.
+- **Pentest por terceiros**: antes de dados reais de pacientes entrarem em produção.
+- **KMS / cofre gerenciado** para as chaves que protegem o cookie: hoje ficam no disco persistente. Depende da
+  hospedagem escolhida na fase 7.
+- **Teste das telas no navegador**: a cerimônia de passkey foi testada de ponta a ponta na API com um autenticador
+  de software (chave P-256 gerada no teste); a ponte JavaScript (`passkeys.js`) ainda precisa de um teste manual em
+  navegador real (celular e computador) antes da publicação.
+- **Lock files do NuGet**: as versões já são exatas no `.csproj`; o arquivo de trava ficou de fora porque o
+  WebAssembly inclui pacotes de runtime que mudam com a versão do SDK da máquina.
