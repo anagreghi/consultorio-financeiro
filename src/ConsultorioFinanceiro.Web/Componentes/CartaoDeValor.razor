@@ -85,7 +85,8 @@
     private bool ocupado, confirmando;
     private string? erro;
 
-    private string Nome => $"{Formatos.Nome(Tabela.Modalidade)}, {Formatos.Nome(Tabela.Tipo)}";
+    private string Nome => $"{Formatos.Nome(Tabela.Modalidade)}, {Formatos.Nome(Tabela.Tipo)}"
+        + (Tabela.Tipo == TipoDeAtendimento.GuiaDupla ? ", quando autorizada" : "");
     private ValorResponse Atual => Tabela.Historico.First(v => v.Id == Tabela.VigenteId);
     private ValorResponse MaisRecente => Tabela.Historico[0];
 

@@ -9,6 +9,11 @@ namespace ConsultorioFinanceiro.Web.Services;
 /// </summary>
 public static partial class Formatos
 {
+    private static readonly string[] DiasCurtos = ["dom", "seg", "ter", "qua", "qui", "sex", "sáb"];
+    private static readonly string[] Meses =
+        ["janeiro", "fevereiro", "março", "abril", "maio", "junho",
+         "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
+
     /// <summary>Ex.: 150050 vira "R$ 1.500,50".</summary>
     public static string Moeda(long centavos) => (centavos < 0 ? "-R$ " : "R$ ") + Centesimos(Math.Abs(centavos));
 
@@ -18,6 +23,12 @@ public static partial class Formatos
     public static string PercentualSemSinal(long centesimos) => Centesimos(centesimos).TrimEnd('0').TrimEnd(',');
 
     public static string Data(DateOnly data) => $"{data.Day:00}/{data.Month:00}/{data.Year:0000}";
+
+    /// <summary>Ex.: "janeiro de 2040".</summary>
+    public static string Mes(DateOnly data) => $"{Meses[data.Month - 1]} de {data.Year}";
+
+    /// <summary>Ex.: "ter, 10/01".</summary>
+    public static string DiaCurto(DateOnly data) => $"{DiasCurtos[(int)data.DayOfWeek]}, {data.Day:00}/{data.Month:00}";
 
     /// <summary>Ex.: 150050 vira "1.500,50".</summary>
     public static string Centesimos(long valor)
@@ -56,8 +67,26 @@ public static partial class Formatos
         TipoDeAtendimento.Inicial => "Atendimento inicial",
         TipoDeAtendimento.Regular => "Atendimento regular",
         TipoDeAtendimento.GuiaSimples => "Guia simples",
-        TipoDeAtendimento.GuiaDupla => "Guia dupla, quando autorizada",
+        TipoDeAtendimento.GuiaDupla => "Guia dupla",
         _ => tipo.ToString(),
+    };
+
+    public static string Nome(SituacaoDaSessao situacao) => situacao switch
+    {
+        SituacaoDaSessao.Presenca => "Presença",
+        SituacaoDaSessao.FaltaCobrada => "Falta cobrada",
+        SituacaoDaSessao.FaltaAbonada => "Falta abonada",
+        SituacaoDaSessao.Cancelamento => "Cancelamento",
+        _ => situacao.ToString(),
+    };
+
+    public static string Nome(SituacaoDaGuia guia) => guia switch
+    {
+        SituacaoDaGuia.AEntregar => "A entregar",
+        SituacaoDaGuia.RetidaPorFalta => "Retida por falta",
+        SituacaoDaGuia.Entregue => "Entregue",
+        SituacaoDaGuia.Faturada => "Faturada",
+        _ => guia.ToString(),
     };
 
     public static string Nome(FormaDePagamento forma) => forma switch

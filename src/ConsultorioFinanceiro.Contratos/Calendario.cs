@@ -1,6 +1,6 @@
-namespace ConsultorioFinanceiro.Api.Dominio;
+namespace ConsultorioFinanceiro.Contratos;
 
-/// <summary>"Hoje" no consultório, qualquer que seja o fuso do servidor.</summary>
+/// <summary>"Hoje" no consultório, qualquer que seja o fuso do servidor ou do aparelho.</summary>
 public sealed class Calendario(TimeProvider relogio)
 {
     private static readonly TimeZoneInfo Fuso = TimeZoneInfo.FindSystemTimeZoneById("America/Sao_Paulo");

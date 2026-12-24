@@ -25,9 +25,11 @@ public sealed class CalculoTests
         RegraDeValor antiga = new() { Id = 1, VigenteDesde = new(2000, 1, 1) }, nova = new() { Id = 2, VigenteDesde = new(2040, 2, 1) };
         RegraDeValor[] regras = [nova, antiga];
 
-        Assert.Same(antiga, RegraDeValor.Em(new(2040, 1, 31), regras));
-        Assert.Same(nova, RegraDeValor.Em(new(2040, 2, 1), regras));
-        Assert.Null(RegraDeValor.Em(new(1999, 12, 31), regras));
+        Assert.Same(antiga, Em(new(2040, 1, 31)));
+        Assert.Same(nova, Em(new(2040, 2, 1)));
+        Assert.Null(Em(new(1999, 12, 31)));
+
+        RegraDeValor? Em(DateOnly data) => Vigencia.Em(data, regras, r => r.VigenteDesde);
     }
 
     [Fact]

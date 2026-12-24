@@ -3,8 +3,8 @@
 Sistema web de **controle financeiro e registro de atendimentos** para uma psicóloga autônoma, no computador e no
 celular. Uso individual: uma única usuária.
 
-**Situação:** fase 2 de 7. Já funcionam o login, o cadastro de pacientes e os valores dos convênios com reajuste por
-data. O lançamento de sessões entra na fase 3.
+**Situação:** fase 3 de 7. Já funcionam o login, o cadastro de pacientes, os valores dos convênios com reajuste por data e
+o registro de sessões, com faltas e guias. Os recebimentos entram na fase 4.
 
 ## Tecnologias
 
@@ -48,6 +48,8 @@ O banco e as chaves do login ficam em `src/ConsultorioFinanceiro.Api/dados`, for
 dotnet test
 ```
 
+O que foi conferido com o sistema rodando, a cada fase, está em [docs/homologacao.md](docs/homologacao.md).
+
 ## Rodar com Docker
 
 ```bash
@@ -67,6 +69,9 @@ porque fora dele o login só funciona por HTTPS.
   só lugar: `CalculoDeValor`, no projeto `Contratos`
 - O valor do convênio vem da tabela, conforme a data. Nas outras modalidades, vem do cadastro do paciente
 - Reajuste cria um valor novo com data de início e nunca edita o anterior. Só o mais recente pode ser desfeito
+- A sessão guarda uma cópia do valor e do percentual do dia: reajuste ou mudança no cadastro não altera o que já foi
+  registrado. Mudar a data ou o tipo de uma sessão de convênio busca o valor da nova data
+- Faltas, valor zero e estados da guia ficam em `RegrasDeSessao`, no projeto `Contratos`
 - "Hoje" segue o fuso `America/Sao_Paulo`, em `Calendario`
 
 ## Configuração

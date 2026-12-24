@@ -36,7 +36,7 @@ public sealed class PacienteRequest : IValidatableObject
     [EnumDataType(typeof(Modalidade), ErrorMessage = "Escolha a modalidade.")]
     public Modalidade? Modalidade { get; set; }
 
-    /// <summary>Em centavos. Não se aplica aos convênios, que usam a tabela de valores.</summary>
+    /// <summary>Em centavos. Só no particular e no social: o convênio usa a tabela, e a avaliação é contratada à parte.</summary>
     [Range(0, ValorMaximo, ErrorMessage = "Informe um valor entre R$ 0,00 e R$ 1.000.000,00.")]
     public long? ValorCentavos { get; set; }
 
@@ -57,7 +57,6 @@ public sealed class PacienteRequest : IValidatableObject
 
     public IEnumerable<ValidationResult> Validate(ValidationContext contexto)
     {
-        // o valor da avaliação é contratado à parte, com entrada e parcelas
         if (Modalidade is Contratos.Modalidade.Particular or Contratos.Modalidade.Social && ValorCentavos is null)
             yield return new("Informe o valor do atendimento.", [nameof(ValorCentavos)]);
     }

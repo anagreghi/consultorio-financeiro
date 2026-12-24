@@ -24,7 +24,7 @@ public static class ValoresEndpoints
             from modalidade in Enum.GetValues<Modalidade>()
             from tipo in RegrasDeModalidade.TiposDe(modalidade)
             let doTipo = regras.Where(r => r.Modalidade == modalidade && r.Tipo == tipo).OrderByDescending(r => r.VigenteDesde).ToList()
-            select new TabelaDeValorResponse(modalidade, tipo, RegraDeValor.Em(calendario.Hoje, doTipo)!.Id, [.. doTipo.Select(Resposta)]);
+            select new TabelaDeValorResponse(modalidade, tipo, Vigencia.Em(calendario.Hoje, doTipo, r => r.VigenteDesde)!.Id, [.. doTipo.Select(Resposta)]);
         return TypedResults.Ok(tabelas.ToList());
     }
 

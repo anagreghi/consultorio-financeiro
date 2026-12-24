@@ -1,8 +1,8 @@
 using System.Threading.RateLimiting;
 using ConsultorioFinanceiro.Api.Acesso;
 using ConsultorioFinanceiro.Api.Dados;
-using ConsultorioFinanceiro.Api.Dominio;
 using ConsultorioFinanceiro.Api.Endpoints;
+using ConsultorioFinanceiro.Contratos;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.EntityFrameworkCore;
@@ -120,6 +120,7 @@ app.MapHealthChecks("/health").AllowAnonymous();
 app.MapAcesso();
 app.MapPacientes();
 app.MapValores();
+app.MapSessoes();
 app.MapFallback("/api/{**rota}", () => TypedResults.Problem("Rota não encontrada.", statusCode: StatusCodes.Status404NotFound));
 
 // o site: arquivos públicos, sem dados, porque a tela de entrada depende deles

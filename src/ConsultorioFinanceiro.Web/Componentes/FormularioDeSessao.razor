@@ -1,0 +1,84 @@
+@inject Calendario Calendario
+
+@* novalidate: o limite de data aparece no calendário, e a mensagem de erro é a do sistema *@
+<EditForm Model="Campos" OnValidSubmit="Salvar" class="formulario" novalidate>
+    <DataAnnotationsValidator />
+    <section class="cartao">
+        <Escolhas T="SituacaoDaSessao" Titulo="Situação" Opcoes="Enum.GetValues<SituacaoDaSessao>()" Nome="Formatos.Nome" @bind-Valor="Campos.Situacao" />
+        @if (Tipos.Count > 0)
+        {
+            <Escolhas T="TipoDeAtendimento" Titulo="Tipo de atendimento" Opcoes="Tipos" Nome="Formatos.Nome" @bind-Valor="Campos.Tipo" />
+        }
+        <div class="campos">
+            <label>
+                Data
+                <InputDate @bind-Value="Campos.Data" max="@Calendario.Hoje.ToString("yyyy-MM-dd")" ParsingErrorMessage="Informe uma data válida." />
+                <ValidationMessage For="() => Campos.Data" />
+            </label>
+            @if (Tipos.Count == 0 && TemValor)
+            {
+                <label>
+                    Valor
+                    <CampoDecimal @bind-Value="Campos.ValorCentavos" />
+                    <ValidationMessage For="() => Campos.ValorCentavos" />
+                </label>
+            }
+        </div>
+
+        @if (!TemValor)
+        {
+            <p class="dica">O valor da avaliação vem da entrada e das parcelas, não de cada sessão.</p>
+        }
+        else if (Calculado is { } c)
+        {
+            <dl class="numeros" aria-label="Valor da sessão">
+                @if (Tipos.Count > 0)
+                {
+                    <div><dt>Bruto</dt><dd>@Formatos.Moeda(c.Bruto)</dd></div>
+                    <div><dt>Desconto</dt><dd>@Formatos.Moeda(c.Desconto)</dd></div>
+                }
+                <div class="total"><dt>@(Tipos.Count > 0 ? "Líquido" : "A receber")</dt><dd>@Formatos.Moeda(c.Liquido)</dd></div>
+            </dl>
+            @if (Campos.Situacao is { } situacao && !RegrasDeSessao.GeraValor(Modalidade, situacao))
+            {
+                <p class="dica">@(situacao == SituacaoDaSessao.FaltaCobrada ? "O convênio não paga falta" : Formatos.Nome(situacao) + " não gera valor").@(RegrasDeSessao.GuiasPossiveis(Modalidade, situacao).Contains(SituacaoDaGuia.RetidaPorFalta) ? " A guia fica retida por falta." : null)</p>
+            }
+        }
+        @if (Erro is not null)
+        {
+            <p class="mensagem-erro" role="alert">@Erro</p>
+        }
+        <div class="acoes">
+            <button type="submit" class="btn" disabled="@Ocupado">@(Ocupado ? "Salvando…" : "Salvar")</button>
+            @Acoes
+        </div>
+    </section>
+</EditForm>
+
+@code {
+    [Parameter, EditorRequired] public SessaoRequest Campos { get; set; } = null!;
+    [Parameter, EditorRequired] public Modalidade Modalidade { get; set; }
+
+    /// <summary>Valor da tabela do convênio para o tipo e a data escolhidos. Null se ainda não der para saber.</summary>
+    [Parameter, EditorRequired] public Func<ValorCalculado?> ValorDoConvenio { get; set; } = null!;
+
+    [Parameter] public EventCallback Salvar { get; set; }
+    [Parameter] public bool Ocupado { get; set; }
+    [Parameter] public string? Erro { get; set; }
+    [Parameter] public RenderFragment? Acoes { get; set; }
+
+    private IReadOnlyList<TipoDeAtendimento> Tipos => RegrasDeModalidade.TiposDe(Modalidade);
+    private bool TemValor => RegrasDeSessao.TemValorPorSessao(Modalidade);
+
+    private ValorCalculado? Calculado
+    {
+        get
+        {
+            if (Campos.Situacao is not { } situacao)
+                return null;
+            if (Tipos.Count == 0)
+                return Campos.ValorCentavos is { } valor and >= 0 ? RegrasDeSessao.Calcular(Modalidade, situacao, valor, 0) : null;
+            return ValorDoConvenio() is { } v ? RegrasDeSessao.Calcular(Modalidade, situacao, v.Bruto, v.Percentual) : null;
+        }
+    }
+}

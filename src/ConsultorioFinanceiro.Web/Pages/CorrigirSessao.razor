@@ -1,0 +1,92 @@
+@page "/sessoes/{Id:int}"
+@inject ClienteApi Api
+@inject EstadoDeAcesso Acesso
+@inject NavigationManager Navegacao
+
+<PageTitle>Corrigir sessão · Consultório Financeiro</PageTitle>
+
+<p><a href="sessoes">← Sessões</a></p>
+<h1>Corrigir sessão</h1>
+
+@if (sessao is null)
+{
+    <p class="@(erro is null ? "dica" : "mensagem-erro")" role="status">@(erro ?? "Carregando…")</p>
+}
+else
+{
+    <div class="cabecalho">
+        <h2>@sessao.Paciente</h2>
+        <Etiqueta Modalidade="sessao.Modalidade" />
+    </div>
+    <FormularioDeSessao Campos="campos" Modalidade="sessao.Modalidade" ValorDoConvenio="ValorDoConvenio"
+                        Salvar="SalvarAsync" Ocupado="ocupado" Erro="@erro">
+        <Acoes>
+            <button type="button" class="btn-texto" disabled="@ocupado" @onclick="ExcluirAsync">@(confirmando ? "Confirmar: excluir de vez" : "Excluir sessão")</button>
+        </Acoes>
+    </FormularioDeSessao>
+}
+
+@code {
+    [Parameter] public int Id { get; set; }
+
+    private SessaoResponse? sessao;
+    private SessaoRequest campos = new();
+    private List<TabelaDeValorResponse> tabelas = [];
+    private bool ocupado, confirmando;
+    private string? erro;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        sessao = null;
+        await ExecutarAsync(async () =>
+        {
+            tabelas = await Api.LerAsync<List<TabelaDeValorResponse>>("api/valores");
+            var lida = await Api.LerAsync<SessaoResponse>($"api/sessoes/{Id}");
+            campos = new()
+            {
+                PacienteId = lida.PacienteId, Data = lida.Data, Situacao = lida.Situacao, Tipo = lida.Tipo,
+                ValorCentavos = lida.Modalidade.EhConvenio() ? null : lida.ValorCentavos,
+            };
+            sessao = lida;
+        });
+    }
+
+    // sem mudar data nem tipo, vale o que foi registrado, mesmo que a tabela tenha mudado
+    private ValorCalculado? ValorDoConvenio() => campos.Data == sessao!.Data && campos.Tipo == sessao.Tipo
+        ? CalculoDeValor.Calcular(sessao.ValorCentavos, sessao.Percentual)
+        : tabelas.ValorEm(sessao.Modalidade, campos.Tipo, campos.Data);
+
+    private Task SalvarAsync() => ExecutarAsync(async () =>
+    {
+        await Api.AlterarAsync<SessaoResponse>($"api/sessoes/{Id}", campos);
+        Navegacao.NavigateTo("sessoes");
+    });
+
+    private async Task ExcluirAsync()
+    {
+        if (!confirmando) // o primeiro toque só pergunta
+        {
+            confirmando = true;
+            return;
+        }
+        await ExecutarAsync(async () =>
+        {
+            await Api.ApagarAsync($"api/sessoes/{Id}");
+            Navegacao.NavigateTo("sessoes");
+        });
+    }
+
+    private async Task ExecutarAsync(Func<Task> acao)
+    {
+        (ocupado, erro) = (true, null);
+        try
+        {
+            await Acesso.ProtegidoAsync(acao);
+        }
+        catch (FalhaDaApiException e)
+        {
+            erro = e.Message;
+        }
+        ocupado = false;
+    }
+}

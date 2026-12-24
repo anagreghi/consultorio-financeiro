@@ -14,6 +14,7 @@ public static class PacientesEndpoints
     {
         var pacientes = app.MapGroup("/api/pacientes").WithTags("Pacientes");
         pacientes.MapPost("/buscar", Buscar).WithSummary("Busca por nome, com filtros e paginação");
+        pacientes.MapGet("/recentes", Recentes).WithSummary("Ativos com sessão registrada há menos tempo, para o lançamento rápido");
         pacientes.MapGet("/{id:int}", Ver).WithSummary("Cadastro completo");
         pacientes.MapPost("/", Criar).WithSummary("Cadastra um paciente");
         pacientes.MapPut("/{id:int}", Alterar).WithSummary("Altera o cadastro");
@@ -42,6 +43,14 @@ public static class PacientesEndpoints
         return TypedResults.Ok(new PaginaResponse<PacienteResumo>(
             itens, total, pedido.Pagina, Math.Max(1, (total + PorPagina - 1) / PorPagina)));
     }
+
+    private static async Task<Ok<List<PacienteResumo>>> Recentes(FinanceiroDbContext db, CancellationToken ct) =>
+        TypedResults.Ok(await db.Pacientes.AsNoTracking().Where(p => p.Ativo)
+            .OrderByDescending(p => db.Sessoes.Where(s => s.PacienteId == p.Id).Max(s => (int?)s.Id))
+            .ThenBy(p => p.NomeBusca).ThenBy(p => p.Id)
+            .Take(8)
+            .Select(p => new PacienteResumo(p.Id, p.Nome, p.Modalidade, p.ValorCentavos, p.ContratoAssinado, p.Ativo))
+            .ToListAsync(ct));
 
     private static async Task<Results<Ok<PacienteResponse>, ProblemHttpResult>> Ver(
         int id, FinanceiroDbContext db, CancellationToken ct) =>
@@ -94,7 +103,7 @@ public static class PacientesEndpoints
         paciente.NomeBusca = Paciente.ParaBusca(paciente.Nome);
         paciente.Contato = Limpar(pedido.Contato);
         paciente.Modalidade = pedido.Modalidade!.Value;
-        paciente.ValorCentavos = paciente.Modalidade.EhConvenio() ? null : pedido.ValorCentavos;
+        paciente.ValorCentavos = paciente.Modalidade is Modalidade.Particular or Modalidade.Social ? pedido.ValorCentavos : null;
         paciente.Forma = pedido.Forma;
         paciente.Periodicidade = pedido.Periodicidade;
         paciente.DiaVencimento = pedido.DiaVencimento;

@@ -14,8 +14,4 @@ public sealed class RegraDeValor
     public long Percentual { get; set; }
 
     public DateOnly VigenteDesde { get; set; }
-
-    /// <summary>A regra que vale na data: a de início mais recente que já começou.</summary>
-    public static RegraDeValor? Em(DateOnly data, IEnumerable<RegraDeValor> regras) =>
-        regras.Where(r => r.VigenteDesde <= data).MaxBy(r => r.VigenteDesde);
 }

@@ -147,6 +147,60 @@ namespace ConsultorioFinanceiro.Api.Dados.Migrations
                         });
                 });
 
+            modelBuilder.Entity("ConsultorioFinanceiro.Api.Dominio.Sessao", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<long>("BrutoCentavos")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateOnly>("Data")
+                        .HasColumnType("TEXT");
+
+                    b.Property<long>("DescontoCentavos")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Guia")
+                        .HasMaxLength(30)
+                        .HasColumnType("TEXT");
+
+                    b.Property<long>("LiquidoCentavos")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Modalidade")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("PacienteId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<long>("Percentual")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Situacao")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Tipo")
+                        .HasMaxLength(30)
+                        .HasColumnType("TEXT");
+
+                    b.Property<long>("ValorCentavos")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Data");
+
+                    b.HasIndex("PacienteId", "Data");
+
+                    b.ToTable("Sessoes");
+                });
+
             modelBuilder.Entity("ConsultorioFinanceiro.Api.Dominio.Usuaria", b =>
                 {
                     b.Property<int>("Id")
@@ -184,6 +238,17 @@ namespace ConsultorioFinanceiro.Api.Dados.Migrations
                         .IsUnique();
 
                     b.ToTable("Usuarias");
+                });
+
+            modelBuilder.Entity("ConsultorioFinanceiro.Api.Dominio.Sessao", b =>
+                {
+                    b.HasOne("ConsultorioFinanceiro.Api.Dominio.Paciente", "Paciente")
+                        .WithMany()
+                        .HasForeignKey("PacienteId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Paciente");
                 });
 #pragma warning restore 612, 618
         }

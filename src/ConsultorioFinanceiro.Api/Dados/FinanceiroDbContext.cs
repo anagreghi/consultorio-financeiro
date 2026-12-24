@@ -8,6 +8,7 @@ public sealed class FinanceiroDbContext(DbContextOptions<FinanceiroDbContext> op
 {
     public DbSet<Usuaria> Usuarias => Set<Usuaria>();
     public DbSet<Paciente> Pacientes => Set<Paciente>();
+    public DbSet<Sessao> Sessoes => Set<Sessao>();
     public DbSet<RegraDeValor> Regras => Set<RegraDeValor>();
 
     protected override void ConfigureConventions(ModelConfigurationBuilder convencoes)
@@ -15,6 +16,8 @@ public sealed class FinanceiroDbContext(DbContextOptions<FinanceiroDbContext> op
         // por extenso no banco: mudar a ordem dos enums não muda o significado dos registros
         convencoes.Properties<Modalidade>().HaveConversion<string>().HaveMaxLength(30);
         convencoes.Properties<TipoDeAtendimento>().HaveConversion<string>().HaveMaxLength(30);
+        convencoes.Properties<SituacaoDaSessao>().HaveConversion<string>().HaveMaxLength(30);
+        convencoes.Properties<SituacaoDaGuia>().HaveConversion<string>().HaveMaxLength(30);
         convencoes.Properties<FormaDePagamento>().HaveConversion<string>().HaveMaxLength(30);
         convencoes.Properties<Periodicidade>().HaveConversion<string>().HaveMaxLength(30);
     }
@@ -37,6 +40,14 @@ public sealed class FinanceiroDbContext(DbContextOptions<FinanceiroDbContext> op
             e.HasIndex(p => p.NomeBusca);
             e.Property(p => p.Contato).HasMaxLength(120);
             e.Property(p => p.Observacoes).HasMaxLength(1000);
+        });
+
+        model.Entity<Sessao>(e =>
+        {
+            // paciente com histórico não é apagado
+            e.HasOne(s => s.Paciente).WithMany().HasForeignKey(s => s.PacienteId).OnDelete(DeleteBehavior.Restrict);
+            e.HasIndex(s => s.Data);
+            e.HasIndex(s => new { s.PacienteId, s.Data });
         });
 
         model.Entity<RegraDeValor>(e =>

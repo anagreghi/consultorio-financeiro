@@ -96,10 +96,10 @@ public sealed class PacientesTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task Valor_individual_nao_se_aplica_a_convenio_e_e_opcional_na_avaliacao()
+    public async Task Valor_individual_so_existe_no_particular_e_no_social()
     {
         Assert.Null((await CriarAsync(Novo(modalidade: Modalidade.Cabefi))).ValorCentavos);
-        Assert.Null((await CriarAsync(Novo(modalidade: Modalidade.AvaliacaoNeuropsicologica, valor: null))).ValorCentavos);
+        Assert.Null((await CriarAsync(Novo(modalidade: Modalidade.AvaliacaoNeuropsicologica))).ValorCentavos);
         Assert.Equal(0, (await CriarAsync(Novo(modalidade: Modalidade.Social, valor: 0))).ValorCentavos);
     }
 

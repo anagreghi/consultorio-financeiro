@@ -75,7 +75,7 @@ else
                                 <span class="dica">Sem contrato assinado</span>
                             }
                         </span>
-                        <span class="valor">@(p.ValorCentavos is { } v ? Formatos.Moeda(v) : p.Modalidade.EhConvenio() ? "Valor do convênio" : "Valor a definir")</span>
+                        <span class="valor">@(p.ValorCentavos is { } v ? Formatos.Moeda(v) : p.Modalidade.EhConvenio() ? "Valor do convênio" : "Valor contratado à parte")</span>
                     </a>
                 </li>
             }

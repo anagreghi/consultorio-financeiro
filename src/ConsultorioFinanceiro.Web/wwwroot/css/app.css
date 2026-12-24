@@ -56,7 +56,7 @@ h1:focus { outline: none; }
 
 .formulario { display: grid; gap: 1rem; }
 .formulario label, .filtros label { display: grid; gap: 0.3rem; font-weight: 500; align-content: start; }
-.formulario input:not([type="checkbox"]), .formulario select, .formulario textarea, .filtros input, .filtros select {
+.formulario input:not([type="checkbox"], [type="radio"]), .formulario select, .formulario textarea, .filtros input, .filtros select {
     /* 16px: abaixo disso o iPhone aproxima a tela ao tocar no campo */
     font-size: 1rem; min-height: 44px; padding: 0.55rem 0.9rem; width: 100%;
     border: 1.5px solid var(--borda-campo); border-radius: 10px; background: var(--branco); color: var(--texto);
@@ -101,6 +101,40 @@ h1:focus { outline: none; }
 .cor-hospitalar { --fundo: #bbf7d0; --letra: #14532d; --ponto: #16a34a; }
 .cor-social { --fundo: #fef08a; --letra: #713f12; --ponto: #ca8a04; }
 
+/* ---------- sessões ---------- */
+.escolhas { border: 0; display: flex; flex-wrap: wrap; gap: 0.6rem; min-width: 0; }
+.escolhas legend { font-weight: 500; margin-bottom: 0.3rem; }
+.formulario .escolha {
+    display: inline-flex; align-items: center; gap: 0.5rem; min-height: 44px; padding: 0.4rem 1rem; cursor: pointer;
+    background: var(--branco); border: 1.5px solid var(--borda-campo); border-radius: 999px;
+}
+.escolha input { flex: none; width: 18px; height: 18px; accent-color: var(--verde); }
+.escolha:has(:checked) { border-color: var(--verde); background: var(--verde-claro); font-weight: 600; }
+.escolha:has(:focus-visible) { outline: 3px solid var(--terracota); outline-offset: 2px; }
+.escolha input:focus-visible { outline: none; }
+.pessoa {
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.4rem 0.75rem; width: 100%;
+    min-height: 52px; padding: 0.6rem 1.1rem; text-align: left; cursor: pointer; color: var(--texto); font-weight: 600;
+    background: var(--branco); border: 1px solid var(--borda); border-radius: 12px; overflow-wrap: anywhere;
+}
+.pessoa:hover { border-color: var(--verde); }
+.mes { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; }
+.mes strong { text-align: center; }
+.sessao {
+    display: grid; gap: 0.5rem; padding: 0.9rem 1.1rem; background: var(--branco);
+    border: 1px solid var(--borda); border-radius: 12px;
+}
+.lista .sessao > a {
+    display: flex; align-items: center; min-height: 44px; padding: 0; border: 0; background: none;
+    color: var(--verde); font-weight: 600; text-decoration: underline; overflow-wrap: anywhere;
+}
+.guia { display: flex; align-items: center; gap: 0.5rem; font-size: 0.92rem; }
+.guia select { min-height: 44px; font-size: 1rem; padding: 0.3rem 0.6rem; border: 1.5px solid var(--borda-campo); border-radius: 10px; background: var(--branco); color: var(--texto); }
+.so-computador { display: none; }
+.resumo { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0.75rem; font-variant-numeric: tabular-nums; }
+.resumo dt { color: var(--suave); font-size: 0.88rem; }
+.resumo dd { font-weight: 700; white-space: nowrap; }
+
 /* ---------- valores ---------- */
 .numeros { display: grid; gap: 0.3rem; font-variant-numeric: tabular-nums; }
 .numeros div { display: flex; justify-content: space-between; gap: 1rem; }
@@ -124,8 +158,8 @@ summary { cursor: pointer; font-weight: 600; color: var(--verde); min-height: 44
     border-top: 1px solid var(--borda); padding-bottom: env(safe-area-inset-bottom);
 }
 .menu a {
-    flex: 1; display: grid; justify-items: center; gap: 0.15rem; padding: 0.55rem 0.5rem;
-    color: var(--suave); text-decoration: none; font-size: 0.85rem; font-weight: 500;
+    flex: 1; min-width: 0; display: grid; justify-items: center; gap: 0.15rem; padding: 0.55rem 0.1rem;
+    color: var(--suave); text-decoration: none; font-size: 0.82rem; font-weight: 500;
 }
 .menu a:focus-visible { outline-offset: -3px; }
 .menu svg { width: 1.5rem; height: 1.5rem; }
@@ -150,6 +184,12 @@ summary { cursor: pointer; font-weight: 600; color: var(--verde); min-height: 44
     .filtros .largo { grid-column: auto; }
     .lista a { grid-template-columns: 1fr 1.4fr 10rem; align-items: center; }
     .lista .valor { text-align: right; }
+    .sessao { grid-template-columns: 6rem 1.2fr 1.6fr 13rem 8rem; align-items: center; }
+    .so-computador { display: block; }
+    .filtros-iguais { grid-template-columns: repeat(4, 1fr); }
+    .mes { justify-content: start; }
+    .mes strong { min-width: 12rem; }
+    .resumo { justify-content: start; gap: 3rem; }
 }
 
 #blazor-error-ui {

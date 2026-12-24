@@ -6,7 +6,13 @@
 
 <PageTitle>@Titulo · Consultório Financeiro</PageTitle>
 
-<p><a href="pacientes">← Pacientes</a></p>
+<p class="linha">
+    <a href="pacientes">← Pacientes</a>
+    @if (Id is not null && campos is not null)
+    {
+        <a href="sessoes?paciente=@Id">Ver sessões</a>
+    }
+</p>
 <div class="cabecalho">
     <h1>@Titulo</h1>
     @if (Id is not null && campos is not null && !ativo)
@@ -57,10 +63,14 @@ else
                 {
                     <p class="aviso largo">O valor vem da tabela do convênio, em <a href="valores">Valores</a>.</p>
                 }
+                else if (campos.Modalidade == Modalidade.AvaliacaoNeuropsicologica)
+                {
+                    <p class="aviso largo">O valor da avaliação é contratado à parte, com entrada e parcelas. Isso chega na próxima etapa.</p>
+                }
                 else
                 {
                     <label>
-                        @(campos.Modalidade == Modalidade.AvaliacaoNeuropsicologica ? "Valor do atendimento (opcional)" : "Valor do atendimento")
+                        Valor do atendimento
                         <CampoDecimal @bind-Value="campos.ValorCentavos" placeholder="0,00" />
                         <ValidationMessage For="() => campos.ValorCentavos" />
                     </label>
