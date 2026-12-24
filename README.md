@@ -3,8 +3,8 @@
 Sistema web de **controle financeiro e registro de atendimentos** para uma psicóloga autônoma, no computador e no
 celular. Uso individual: uma única usuária.
 
-**Situação:** fase 1 de 7 (base). Já funcionam o login, a troca de senha e a estrutura das telas. O cadastro de
-pacientes e os valores entram na fase 2.
+**Situação:** fase 2 de 7. Já funcionam o login, o cadastro de pacientes e os valores dos convênios com reajuste por
+data. O lançamento de sessões entra na fase 3.
 
 ## Tecnologias
 
@@ -61,6 +61,14 @@ docker run -p 8080:8080 -v consultorio-dados:/data \
 Abra http://localhost:8080. `Development` é só para testar no próprio computador, sem HTTPS: em produção não o use,
 porque fora dele o login só funciona por HTTPS.
 
+## Regras de valor
+
+- Dinheiro em centavos e percentual em centésimos (8% = 800), sempre inteiros. O desconto é calculado e arredondado em um
+  só lugar: `CalculoDeValor`, no projeto `Contratos`
+- O valor do convênio vem da tabela, conforme a data. Nas outras modalidades, vem do cadastro do paciente
+- Reajuste cria um valor novo com data de início e nunca edita o anterior. Só o mais recente pode ser desfeito
+- "Hoje" segue o fuso `America/Sao_Paulo`, em `Calendario`
+
 ## Configuração
 
 | Variável | Para que serve |
@@ -93,5 +101,6 @@ O comando mostra uma senha provisória, encerra os acessos abertos e obriga a tr
 - Token antifalsificação (CSRF) em todas as rotas que gravam
 - No máximo 5 tentativas de senha por minuto, por IP
 - Respostas da API com `Cache-Control: no-store`
+- Paciente não é apagado, só inativado. A busca por nome vai no corpo do pedido, para o nome não aparecer em URLs nem logs
 - As chaves do login ficam sem criptografia própria em `/data`: quem lê esse disco lê também o banco, então o acesso a
   ele deve ser restrito

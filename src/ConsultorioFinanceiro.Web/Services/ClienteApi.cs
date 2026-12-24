@@ -20,6 +20,10 @@ public sealed class ClienteApi(HttpClient http)
 
     public Task<T> GravarAsync<T>(string rota, object? corpo = null) => EnviarAsync<T>(HttpMethod.Post, rota, corpo);
 
+    public Task<T> AlterarAsync<T>(string rota, object corpo) => EnviarAsync<T>(HttpMethod.Put, rota, corpo);
+
+    public Task ApagarAsync(string rota) => EnviarAsync<object?>(HttpMethod.Delete, rota, null);
+
     private async Task<T> EnviarAsync<T>(HttpMethod metodo, string rota, object? corpo)
     {
         try

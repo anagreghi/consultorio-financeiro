@@ -1,6 +1,7 @@
 using System.Threading.RateLimiting;
 using ConsultorioFinanceiro.Api.Acesso;
 using ConsultorioFinanceiro.Api.Dados;
+using ConsultorioFinanceiro.Api.Dominio;
 using ConsultorioFinanceiro.Api.Endpoints;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.HttpOverrides;
@@ -13,6 +14,7 @@ var pasta = new PastaDeDados(Path.Combine(builder.Environment.ContentRootPath,
     builder.Configuration["Dados:Pasta"] is { Length: > 0 } configurada ? configurada : "dados"));
 
 builder.Services.AddSingleton(TimeProvider.System);
+builder.Services.AddSingleton<Calendario>();
 builder.Services.AddDbContext<FinanceiroDbContext>(o => o.UseSqlite(pasta.ConexaoDoBanco));
 
 // as chaves que protegem o cookie ficam no disco persistente: reiniciar não derruba o login
@@ -116,6 +118,8 @@ if (app.Environment.IsDevelopment())
 
 app.MapHealthChecks("/health").AllowAnonymous();
 app.MapAcesso();
+app.MapPacientes();
+app.MapValores();
 app.MapFallback("/api/{**rota}", () => TypedResults.Problem("Rota não encontrada.", statusCode: StatusCodes.Status404NotFound));
 
 // o site: arquivos públicos, sem dados, porque a tela de entrada depende deles

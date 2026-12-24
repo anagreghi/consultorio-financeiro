@@ -1,0 +1,204 @@
+@page "/pacientes/novo"
+@page "/pacientes/{Id:int}"
+@inject ClienteApi Api
+@inject EstadoDeAcesso Acesso
+@inject NavigationManager Navegacao
+
+<PageTitle>@Titulo · Consultório Financeiro</PageTitle>
+
+<p><a href="pacientes">← Pacientes</a></p>
+<div class="cabecalho">
+    <h1>@Titulo</h1>
+    @if (Id is not null && campos is not null && !ativo)
+    {
+        <span class="etiqueta">Inativo</span>
+    }
+</div>
+
+@if (campos is null)
+{
+    <p class="@(erro is null ? "dica" : "mensagem-erro")" role="status">@(erro ?? "Carregando…")</p>
+}
+else
+{
+    <EditForm Model="campos" OnValidSubmit="SalvarAsync" class="formulario">
+        <DataAnnotationsValidator />
+        <section class="cartao">
+            <h2>Identificação</h2>
+            <div class="campos">
+                <label class="largo">
+                    Nome
+                    <InputText @bind-Value="campos.Nome" autocomplete="off" />
+                    <ValidationMessage For="() => campos.Nome" />
+                </label>
+                <label>
+                    Contato (opcional)
+                    <InputText @bind-Value="campos.Contato" autocomplete="off" placeholder="Telefone ou e-mail" />
+                    <ValidationMessage For="() => campos.Contato" />
+                </label>
+                <label>
+                    Modalidade
+                    <InputSelect @bind-Value="campos.Modalidade">
+                        <option value="">Escolha</option>
+                        @foreach (var m in Enum.GetValues<Modalidade>())
+                        {
+                            <option value="@m">@Formatos.Nome(m)</option>
+                        }
+                    </InputSelect>
+                    <ValidationMessage For="() => campos.Modalidade" />
+                </label>
+            </div>
+        </section>
+
+        <section class="cartao">
+            <h2>Pagamento</h2>
+            <div class="campos">
+                @if (campos.Modalidade?.EhConvenio() == true)
+                {
+                    <p class="aviso largo">O valor vem da tabela do convênio, em <a href="valores">Valores</a>.</p>
+                }
+                else
+                {
+                    <label>
+                        @(campos.Modalidade == Modalidade.AvaliacaoNeuropsicologica ? "Valor do atendimento (opcional)" : "Valor do atendimento")
+                        <CampoDecimal @bind-Value="campos.ValorCentavos" placeholder="0,00" />
+                        <ValidationMessage For="() => campos.ValorCentavos" />
+                    </label>
+                }
+                <label>
+                    Forma
+                    <InputSelect @bind-Value="campos.Forma">
+                        <option value="">Não definida</option>
+                        @foreach (var f in Enum.GetValues<FormaDePagamento>())
+                        {
+                            <option value="@f">@Formatos.Nome(f)</option>
+                        }
+                    </InputSelect>
+                </label>
+                <label>
+                    Periodicidade
+                    <InputSelect @bind-Value="campos.Periodicidade">
+                        <option value="">Não definida</option>
+                        @foreach (var p in Enum.GetValues<Periodicidade>())
+                        {
+                            <option value="@p">@Formatos.Nome(p)</option>
+                        }
+                    </InputSelect>
+                </label>
+                <label>
+                    Dia de vencimento (opcional)
+                    <InputNumber @bind-Value="campos.DiaVencimento" min="1" max="31" inputmode="numeric" ParsingErrorMessage="O dia de vencimento vai de 1 a 31." />
+                    <ValidationMessage For="() => campos.DiaVencimento" />
+                </label>
+            </div>
+        </section>
+
+        <section class="cartao">
+            <h2>Contrato</h2>
+            <div class="campos">
+                <label class="marcar">
+                    <InputCheckbox @bind-Value="campos.ContratoAssinado" />
+                    Contrato assinado
+                </label>
+                @if (campos.ContratoAssinado)
+                {
+                    <label>
+                        Data da assinatura (opcional)
+                        <InputDate @bind-Value="campos.ContratoData" ParsingErrorMessage="Informe uma data válida." />
+                        <ValidationMessage For="() => campos.ContratoData" />
+                    </label>
+                }
+            </div>
+        </section>
+
+        <section class="cartao">
+            <h2>Observações administrativas</h2>
+            <p class="aviso aviso-atencao" id="aviso-clinico">Não registre informações clínicas aqui.</p>
+            <InputTextArea @bind-Value="campos.Observacoes" rows="3" maxlength="1000" aria-label="Observações administrativas" aria-describedby="aviso-clinico" />
+            <ValidationMessage For="() => campos.Observacoes" />
+        </section>
+
+        @if (erro is not null)
+        {
+            <p class="mensagem-erro" role="alert">@erro</p>
+        }
+        @if (aviso is not null)
+        {
+            <p class="aviso" role="status">@aviso</p>
+        }
+        <div class="acoes">
+            <button type="submit" class="btn" disabled="@ocupado">@(ocupado ? "Salvando…" : "Salvar")</button>
+            @if (Id is not null)
+            {
+                <button type="button" class="btn btn-sec" disabled="@ocupado" @onclick="MudarSituacaoAsync">@(ativo ? "Inativar" : "Reativar")</button>
+            }
+        </div>
+        @if (Id is not null && ativo)
+        {
+            <p class="dica">Inativar tira o paciente da lista de ativos e mantém o histórico.</p>
+        }
+    </EditForm>
+}
+
+@code {
+    [Parameter] public int? Id { get; set; }
+
+    private PacienteRequest? campos;
+    private string? nome, erro, aviso;
+    private bool ativo = true, ocupado;
+
+    private string Titulo => Id is null ? "Novo paciente" : nome ?? "Paciente";
+
+    protected override async Task OnParametersSetAsync()
+    {
+        (campos, nome, erro, aviso, ativo) = (null, null, null, null, true);
+        if (Id is null)
+            campos = new();
+        else
+            await ExecutarAsync(async () => Mostrar(await Api.LerAsync<PacienteResponse>($"api/pacientes/{Id}")));
+    }
+
+    private Task SalvarAsync() => ExecutarAsync(async () =>
+    {
+        if (Id is null)
+        {
+            await Api.GravarAsync<PacienteResponse>("api/pacientes", campos);
+            Navegacao.NavigateTo("pacientes");
+            return;
+        }
+        Mostrar(await Api.AlterarAsync<PacienteResponse>($"api/pacientes/{Id}", campos!));
+        aviso = "Cadastro salvo.";
+    });
+
+    private Task MudarSituacaoAsync() => ExecutarAsync(async () =>
+    {
+        // não chama Mostrar: o que foi digitado e ainda não salvo continua na tela
+        ativo = (await Api.AlterarAsync<PacienteResponse>($"api/pacientes/{Id}/situacao", new SituacaoRequest(!ativo))).Ativo;
+        aviso = ativo ? "Paciente reativado." : "Paciente inativado. O histórico foi mantido.";
+    });
+
+    private async Task ExecutarAsync(Func<Task> acao)
+    {
+        (ocupado, erro, aviso) = (true, null, null);
+        try
+        {
+            await Acesso.ProtegidoAsync(acao);
+        }
+        catch (FalhaDaApiException e)
+        {
+            erro = e.Message;
+        }
+        ocupado = false;
+    }
+
+    private void Mostrar(PacienteResponse p)
+    {
+        (nome, ativo) = (p.Nome, p.Ativo);
+        campos = new()
+        {
+            Nome = p.Nome, Contato = p.Contato, Modalidade = p.Modalidade, ValorCentavos = p.ValorCentavos,
+            Forma = p.Forma, Periodicidade = p.Periodicidade, DiaVencimento = p.DiaVencimento,
+            ContratoAssinado = p.ContratoAssinado, ContratoData = p.ContratoData, Observacoes = p.Observacoes,
+        };
+    }
+}

@@ -1,0 +1,129 @@
+@inject ClienteApi Api
+@inject EstadoDeAcesso Acesso
+
+<section class="cartao" aria-label="@Nome">
+    <h3><Etiqueta Modalidade="Tabela.Modalidade" Tipo="Tabela.Tipo" /></h3>
+    <dl class="numeros">
+        <div><dt>Bruto</dt><dd>@Formatos.Moeda(Atual.BrutoCentavos)</dd></div>
+        <div><dt>Desconto de @Formatos.Percentual(Atual.Percentual)</dt><dd>@Formatos.Moeda(Atual.DescontoCentavos)</dd></div>
+        <div class="total"><dt>Líquido</dt><dd>@Formatos.Moeda(Atual.LiquidoCentavos)</dd></div>
+    </dl>
+
+    @if (MaisRecente.VigenteDesde > Atual.VigenteDesde)
+    {
+        <p class="aviso">Reajuste marcado: @Formatos.Moeda(MaisRecente.BrutoCentavos) a partir de @Formatos.Data(MaisRecente.VigenteDesde).</p>
+    }
+
+    @if (campos is null)
+    {
+        <button type="button" class="btn btn-sec" @onclick="Abrir">Registrar reajuste</button>
+    }
+    else
+    {
+        <EditForm Model="campos" OnValidSubmit="SalvarAsync" class="formulario">
+            <DataAnnotationsValidator />
+            <div class="campos">
+                <label>
+                    Novo valor bruto
+                    <CampoDecimal @bind-Value="campos.BrutoCentavos" />
+                    <ValidationMessage For="() => campos.BrutoCentavos" />
+                </label>
+                <label>
+                    Desconto (%)
+                    <CampoDecimal @bind-Value="campos.Percentual" Percentual />
+                    <ValidationMessage For="() => campos.Percentual" />
+                </label>
+                <label class="largo">
+                    Vale a partir de
+                    <InputDate @bind-Value="campos.VigenteDesde" ParsingErrorMessage="Informe uma data válida." />
+                    <ValidationMessage For="() => campos.VigenteDesde" />
+                </label>
+            </div>
+            @if (campos is { BrutoCentavos: { } bruto, Percentual: >= 0 and <= CalculoDeValor.PercentualMaximo and { } percentual })
+            {
+                <p class="dica" role="status">Novo líquido: <strong>@Formatos.Moeda(CalculoDeValor.Calcular(bruto, percentual).Liquido)</strong></p>
+            }
+            <div class="acoes">
+                <button type="submit" class="btn" disabled="@ocupado">Salvar reajuste</button>
+                <button type="button" class="btn btn-sec" disabled="@ocupado" @onclick="() => campos = null">Cancelar</button>
+            </div>
+        </EditForm>
+    }
+    @if (erro is not null)
+    {
+        <p class="mensagem-erro" role="alert">@erro</p>
+    }
+
+    @if (Tabela.Historico.Count > 1)
+    {
+        <details>
+            <summary>Histórico</summary>
+            <ul class="historico">
+                @foreach (var v in Tabela.Historico)
+                {
+                    <li @key="v.Id">
+                        <span>
+                            @(v == Tabela.Historico[^1] ? "Valor inicial" : $"Desde {Formatos.Data(v.VigenteDesde)}"):
+                            @Formatos.Moeda(v.BrutoCentavos), desconto de @Formatos.Percentual(v.Percentual)
+                        </span>
+                        @if (v == MaisRecente)
+                        {
+                            <button type="button" class="btn-texto" disabled="@ocupado" @onclick="DesfazerAsync">@(confirmando ? "Confirmar: desfazer" : "Desfazer")</button>
+                        }
+                    </li>
+                }
+            </ul>
+        </details>
+    }
+</section>
+
+@code {
+    [Parameter, EditorRequired] public TabelaDeValorResponse Tabela { get; set; } = null!;
+    [Parameter] public EventCallback Mudou { get; set; }
+
+    private NovoValorRequest? campos;
+    private bool ocupado, confirmando;
+    private string? erro;
+
+    private string Nome => $"{Formatos.Nome(Tabela.Modalidade)}, {Formatos.Nome(Tabela.Tipo)}";
+    private ValorResponse Atual => Tabela.Historico.First(v => v.Id == Tabela.VigenteId);
+    private ValorResponse MaisRecente => Tabela.Historico[0];
+
+    private void Abrir() => campos = new()
+    {
+        Modalidade = Tabela.Modalidade, Tipo = Tabela.Tipo,
+        BrutoCentavos = MaisRecente.BrutoCentavos, Percentual = MaisRecente.Percentual,
+    };
+
+    private Task SalvarAsync() => ExecutarAsync(async () =>
+    {
+        await Api.GravarAsync<ValorResponse>("api/valores", campos);
+        campos = null;
+    });
+
+    private async Task DesfazerAsync()
+    {
+        if (!confirmando) // o primeiro toque só pergunta
+        {
+            confirmando = true;
+            return;
+        }
+        await ExecutarAsync(() => Api.ApagarAsync($"api/valores/{MaisRecente.Id}"));
+        confirmando = false;
+    }
+
+    private async Task ExecutarAsync(Func<Task> acao)
+    {
+        (ocupado, erro) = (true, null);
+        try
+        {
+            await Acesso.ProtegidoAsync(acao);
+            await Mudou.InvokeAsync();
+        }
+        catch (FalhaDaApiException e)
+        {
+            erro = e.Message;
+        }
+        ocupado = false;
+    }
+}

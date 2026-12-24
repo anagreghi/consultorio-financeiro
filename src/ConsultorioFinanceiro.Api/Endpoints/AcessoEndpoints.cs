@@ -60,15 +60,12 @@ public static class AcessoEndpoints
         if (await acesso.BuscarAsync(http.User, ct) is not { } usuaria)
             return TypedResults.Unauthorized();
         if (pedido.NovaSenha == pedido.SenhaAtual)
-            return Invalido(nameof(pedido.NovaSenha), "A nova senha precisa ser diferente da atual.");
+            return Respostas.Invalido(nameof(pedido.NovaSenha), "A nova senha precisa ser diferente da atual.");
         if (!await acesso.TrocarSenhaAsync(usuaria, pedido.SenhaAtual!, pedido.NovaSenha!, ct))
-            return Invalido(nameof(pedido.SenhaAtual), "A senha atual está incorreta.");
+            return Respostas.Invalido(nameof(pedido.SenhaAtual), "A senha atual está incorreta.");
 
         await GravarCookieAsync(http, usuaria); // este aparelho continua dentro
         return TypedResults.Ok(Resposta(usuaria));
-
-        static ValidationProblem Invalido(string campo, string erro) =>
-            TypedResults.ValidationProblem(new Dictionary<string, string[]> { [campo] = [erro] });
     }
 
     private static async Task<NoContent> Sair(HttpContext http)

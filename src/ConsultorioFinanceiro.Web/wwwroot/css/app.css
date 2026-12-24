@@ -24,7 +24,7 @@ h1, h2, .marca { font-family: Georgia, "Times New Roman", serif; font-weight: 60
 h1 { font-size: 1.8rem; overflow-wrap: anywhere; }
 h2 { font-size: 1.2rem; }
 a { color: var(--verde); }
-button, input { font: inherit; }
+button, input, select, textarea { font: inherit; }
 svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 
 :focus-visible { outline: 3px solid var(--terracota); outline-offset: 2px; }
@@ -33,6 +33,7 @@ h1:focus { outline: none; }
 
 /* ---------- botões ---------- */
 .btn {
+    display: inline-grid; place-items: center; text-decoration: none;
     cursor: pointer; border: 2px solid var(--verde); background: var(--verde); color: #fff; font-weight: 600;
     min-height: 44px; padding: 0.55rem 1.5rem; border-radius: 999px; transition: background 0.2s;
 }
@@ -54,13 +55,59 @@ h1:focus { outline: none; }
 .mensagem-erro, .validation-message { color: var(--erro); font-size: 0.92rem; font-weight: 500; }
 
 .formulario { display: grid; gap: 1rem; }
-.formulario label { display: grid; gap: 0.3rem; font-weight: 500; }
-.formulario input {
+.formulario label, .filtros label { display: grid; gap: 0.3rem; font-weight: 500; align-content: start; }
+.formulario input:not([type="checkbox"]), .formulario select, .formulario textarea, .filtros input, .filtros select {
     /* 16px: abaixo disso o iPhone aproxima a tela ao tocar no campo */
     font-size: 1rem; min-height: 44px; padding: 0.55rem 0.9rem; width: 100%;
     border: 1.5px solid var(--borda-campo); border-radius: 10px; background: var(--branco); color: var(--texto);
 }
-.formulario input.invalid { border-color: var(--erro); }
+.formulario .invalid.invalid { border-color: var(--erro); }
+
+.campos { display: grid; gap: 1rem; }
+.formulario .marcar { display: flex; align-items: center; gap: 0.7rem; min-height: 44px; }
+.marcar input { width: 22px; height: 22px; accent-color: var(--verde); }
+.filtros { display: grid; gap: 0.8rem; grid-template-columns: 1fr 1fr; }
+.filtros > *, .campos > * { min-width: 0; }
+.filtros .largo, .campos .largo { grid-column: 1 / -1; }
+.acoes, .paginas, .cabecalho, .linha { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem; }
+.cabecalho, .paginas { justify-content: space-between; }
+.aviso-atencao { background: #fbeee7; color: #8a3320; font-weight: 600; }
+.btn-texto {
+    background: none; border: 0; color: var(--erro); font-weight: 600; text-decoration: underline;
+    cursor: pointer; min-height: 44px; padding: 0 0.5rem;
+}
+
+/* ---------- lista de pacientes ---------- */
+.lista { list-style: none; display: grid; gap: 0.6rem; }
+.lista a {
+    display: grid; gap: 0.35rem; padding: 0.9rem 1.1rem; background: var(--branco); color: var(--texto);
+    border: 1px solid var(--borda); border-radius: 12px; text-decoration: none;
+}
+.lista a:hover { border-color: var(--verde); }
+.lista strong { overflow-wrap: anywhere; }
+.valor { font-variant-numeric: tabular-nums; color: var(--suave); }
+
+/* ---------- cor de cada modalidade, sempre com o nome ---------- */
+.etiqueta {
+    --fundo: #eceeed; --letra: var(--texto); --ponto: var(--suave);
+    display: inline-flex; align-items: center; gap: 0.45rem; padding: 0.15rem 0.7rem; border-radius: 999px;
+    background: var(--fundo); color: var(--letra); font: 600 0.88rem/1.6 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+.etiqueta::before { content: ""; width: 0.6rem; height: 0.6rem; border-radius: 50%; background: var(--ponto); flex: none; }
+.cor-particular { --fundo: #ede9fe; --letra: #5b21b6; --ponto: #7c3aed; }
+.cor-avaliacao { --fundo: #dbeafe; --letra: #1e40af; --ponto: #2563eb; }
+.cor-cabefi { --fundo: #ffedd5; --letra: #9a3412; --ponto: #ea580c; }
+.cor-inicial { --fundo: #e5e7eb; --letra: #374151; --ponto: #6b7280; }
+.cor-hospitalar { --fundo: #bbf7d0; --letra: #14532d; --ponto: #16a34a; }
+.cor-social { --fundo: #fef08a; --letra: #713f12; --ponto: #ca8a04; }
+
+/* ---------- valores ---------- */
+.numeros { display: grid; gap: 0.3rem; font-variant-numeric: tabular-nums; }
+.numeros div { display: flex; justify-content: space-between; gap: 1rem; }
+.numeros .total { border-top: 1px solid var(--borda); padding-top: 0.4rem; font-weight: 700; font-size: 1.15rem; }
+summary { cursor: pointer; font-weight: 600; color: var(--verde); min-height: 44px; align-content: center; }
+.historico { list-style: none; }
+.historico li { display: flex; justify-content: space-between; align-items: center; gap: 0.75rem; padding: 0.5rem 0; border-top: 1px solid var(--borda); }
 
 /* ---------- telas sem menu ---------- */
 .tela-central { min-height: 100vh; min-height: 100dvh; display: grid; place-items: center; padding: 1rem; }
@@ -98,6 +145,11 @@ h1:focus { outline: none; }
     .menu svg { width: 1.3rem; height: 1.3rem; }
     .conteudo { grid-area: 1 / 2 / 3 / 3; padding: 2.5rem; width: 100%; max-width: 1080px; }
     .grade { grid-template-columns: 1fr 1fr; align-items: start; }
+    .campos { grid-template-columns: 1fr 1fr; }
+    .filtros { grid-template-columns: 2fr 1.3fr 1fr; }
+    .filtros .largo { grid-column: auto; }
+    .lista a { grid-template-columns: 1fr 1.4fr 10rem; align-items: center; }
+    .lista .valor { text-align: right; }
 }
 
 #blazor-error-ui {

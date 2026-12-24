@@ -17,6 +17,136 @@ namespace ConsultorioFinanceiro.Api.Dados.Migrations
 #pragma warning disable 612, 618
             modelBuilder.HasAnnotation("ProductVersion", "10.0.16");
 
+            modelBuilder.Entity("ConsultorioFinanceiro.Api.Dominio.Paciente", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<bool>("Ativo")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Contato")
+                        .HasMaxLength(120)
+                        .HasColumnType("TEXT");
+
+                    b.Property<bool>("ContratoAssinado")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateOnly?>("ContratoData")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int?>("DiaVencimento")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Forma")
+                        .HasMaxLength(30)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Modalidade")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Nome")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("NomeBusca")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Observacoes")
+                        .HasMaxLength(1000)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Periodicidade")
+                        .HasMaxLength(30)
+                        .HasColumnType("TEXT");
+
+                    b.Property<long?>("ValorCentavos")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("NomeBusca");
+
+                    b.ToTable("Pacientes");
+                });
+
+            modelBuilder.Entity("ConsultorioFinanceiro.Api.Dominio.RegraDeValor", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<long>("BrutoCentavos")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Modalidade")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("TEXT");
+
+                    b.Property<long>("Percentual")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Tipo")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateOnly>("VigenteDesde")
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Modalidade", "Tipo", "VigenteDesde")
+                        .IsUnique();
+
+                    b.ToTable("Regras");
+
+                    b.HasData(
+                        new
+                        {
+                            Id = 1,
+                            BrutoCentavos = 10700L,
+                            Modalidade = "Cabefi",
+                            Percentual = 800L,
+                            Tipo = "Inicial",
+                            VigenteDesde = new DateOnly(2000, 1, 1)
+                        },
+                        new
+                        {
+                            Id = 2,
+                            BrutoCentavos = 5350L,
+                            Modalidade = "Cabefi",
+                            Percentual = 800L,
+                            Tipo = "Regular",
+                            VigenteDesde = new DateOnly(2000, 1, 1)
+                        },
+                        new
+                        {
+                            Id = 3,
+                            BrutoCentavos = 3300L,
+                            Modalidade = "Hospitalar",
+                            Percentual = 1000L,
+                            Tipo = "GuiaSimples",
+                            VigenteDesde = new DateOnly(2000, 1, 1)
+                        },
+                        new
+                        {
+                            Id = 4,
+                            BrutoCentavos = 6600L,
+                            Modalidade = "Hospitalar",
+                            Percentual = 1000L,
+                            Tipo = "GuiaDupla",
+                            VigenteDesde = new DateOnly(2000, 1, 1)
+                        });
+                });
+
             modelBuilder.Entity("ConsultorioFinanceiro.Api.Dominio.Usuaria", b =>
                 {
                     b.Property<int>("Id")
