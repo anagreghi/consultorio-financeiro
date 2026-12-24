@@ -1,0 +1,28 @@
+<details>
+    <summary>Ver em tabela</summary>
+    <div class="tabela" tabindex="0" role="region" aria-label="@Titulo">
+        <table>
+            <caption class="dica">Valores em reais</caption>
+            <thead><tr><th scope="col">@Periodo</th><th scope="col">Atend.</th><th scope="col">Bruto</th><th scope="col">Líquido</th><th scope="col">Recebido</th></tr></thead>
+            <tbody>
+                @foreach (var l in Linhas)
+                {
+                    <tr @key="l.Inicio">
+                        <th scope="row">@Nome(l.Inicio)</th>
+                        <td>@l.Totais.Atendimentos</td>
+                        <td>@Formatos.Centesimos(l.Totais.BrutoCentavos)</td>
+                        <td>@Formatos.Centesimos(l.Totais.LiquidoCentavos)</td>
+                        <td>@Formatos.Centesimos(l.Totais.RecebidoCentavos)</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</details>
+
+@code {
+    [Parameter, EditorRequired] public string Titulo { get; set; } = "";
+    [Parameter, EditorRequired] public string Periodo { get; set; } = "";
+    [Parameter, EditorRequired] public IReadOnlyList<LinhaDoHistorico> Linhas { get; set; } = [];
+    [Parameter, EditorRequired] public Func<DateOnly, string> Nome { get; set; } = null!;
+}

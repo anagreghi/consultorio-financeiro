@@ -1,0 +1,107 @@
+@page "/recebimentos/{Id:int}"
+@inherits TelaComApi
+@inject NavigationManager Navegacao
+
+<PageTitle>Recebimento · Consultório Financeiro</PageTitle>
+
+<p><a href="recebimentos/feitos">← Recebidos</a></p>
+<h1>Recebimento</h1>
+
+@if (Erro is not null)
+{
+    <p class="mensagem-erro" role="alert">@Erro</p>
+}
+@if (detalhe is null)
+{
+    @if (Erro is null)
+    {
+        <p class="dica" role="status">Carregando…</p>
+    }
+}
+else
+{
+    var r = detalhe.Recebimento;
+    <section class="cartao">
+        <h2>@Formatos.Pagador(r)</h2>
+        <dl class="numeros">
+            <div><dt>Data do recebimento</dt><dd>@Formatos.Data(r.Data)</dd></div>
+            <div><dt>Forma</dt><dd>@(r.Forma is { } forma ? Formatos.Nome(forma) : "Não informada")</dd></div>
+            <div><dt>Aplicado em cobranças</dt><dd>@Formatos.Moeda(r.AplicadoCentavos)</dd></div>
+            <div><dt>Crédito</dt><dd>@Formatos.Moeda(r.CreditoCentavos)</dd></div>
+            <div class="total"><dt>Valor recebido</dt><dd>@Formatos.Moeda(r.ValorCentavos)</dd></div>
+        </dl>
+        <div class="acoes">
+            @if (r.CreditoCentavos > 0)
+            {
+                <a class="btn btn-sec" href="@(r.Convenio is { } c ? $"recebimentos/novo?convenio={c}" : $"recebimentos/novo?paciente={r.PacienteId}")">Usar o crédito</a>
+            }
+            <button type="button" class="btn-texto" disabled="@Ocupado" @onclick="ExcluirAsync">@(confirmando ? "Confirmar: excluir de vez" : "Excluir recebimento")</button>
+        </div>
+        @if (confirmando)
+        {
+            <p class="dica" role="status">As cobranças abaixo voltam a ficar em aberto.</p>
+        }
+    </section>
+    @if (detalhe.Alocacoes.Count > 0)
+    {
+        <section class="cartao">
+            <h2>O que foi pago</h2>
+            <ul class="historico">
+                @foreach (var a in detalhe.Alocacoes)
+                {
+                    <li @key="a.Id">
+                        <span><a href="recebimentos/cobranca/@a.Cobranca.Id">@a.Cobranca.Paciente</a>, @Formatos.Origem(a.Cobranca): @Formatos.Moeda(a.ValorCentavos)</span>
+                        <button type="button" class="btn-texto" disabled="@Ocupado" @onclick="() => DesfazerAsync(a.Id)">@(desfazendo == a.Id ? "Confirmar: desfazer" : "Desfazer")</button>
+                    </li>
+                }
+            </ul>
+            <p class="dica">Desfazer reabre a cobrança e devolve o valor como crédito.</p>
+        </section>
+    }
+}
+
+@code {
+    [Parameter] public int Id { get; set; }
+
+    private RecebimentoDetalheResponse? detalhe;
+    private bool confirmando;
+    private int? desfazendo;
+
+    protected override Task OnParametersSetAsync()
+    {
+        detalhe = null;
+        return ExecutarAsync(CarregarAsync);
+    }
+
+    private async Task CarregarAsync() => detalhe = await Api.LerAsync<RecebimentoDetalheResponse>($"api/recebimentos/{Id}");
+
+    // nos dois casos, o primeiro toque só pergunta
+    private async Task DesfazerAsync(int alocacao)
+    {
+        if (desfazendo != alocacao)
+        {
+            desfazendo = alocacao;
+            return;
+        }
+        desfazendo = null;
+        await ExecutarAsync(async () =>
+        {
+            await Acesso.SensivelAsync(() => Api.ApagarAsync($"api/recebimentos/{Id}/alocacoes/{alocacao}"));
+            await CarregarAsync();
+        });
+    }
+
+    private async Task ExcluirAsync()
+    {
+        if (!confirmando)
+        {
+            confirmando = true;
+            return;
+        }
+        await ExecutarAsync(async () =>
+        {
+            await Acesso.SensivelAsync(() => Api.ApagarAsync($"api/recebimentos/{Id}"));
+            Navegacao.NavigateTo("recebimentos/feitos");
+        });
+    }
+}

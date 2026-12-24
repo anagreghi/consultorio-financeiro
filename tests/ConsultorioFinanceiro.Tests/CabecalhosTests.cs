@@ -75,6 +75,18 @@ public sealed partial class CabecalhosTests : IDisposable
     }
 
     [Fact]
+    public async Task Graficos_do_painel_funcionam_com_a_csp_estrita()
+    {
+        // a largura das colunas vem de classes do CSS, não de atributo style (que a CSP bloquearia)
+        var css = await Cliente().GetStringAsync("/css/app.css");
+        for (var n = 1; n <= 12; n++)
+            Assert.Contains($".colunas-{n} {{ --colunas: {n}; }}", css);
+        // nada de outro endereço: style-src, font-src e img-src só aceitam o próprio site
+        Assert.DoesNotContain("@import", css);
+        Assert.DoesNotMatch(@"url\(\s*['""]?(https?:)?//", css);
+    }
+
+    [Fact]
     public async Task Cors_fechado_outro_site_nao_recebe_permissao()
     {
         using var preflight = new HttpRequestMessage(HttpMethod.Options, "/api/acesso/entrar");

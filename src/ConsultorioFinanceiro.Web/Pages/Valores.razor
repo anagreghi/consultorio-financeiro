@@ -1,0 +1,59 @@
+@page "/valores"
+@inject ClienteApi Api
+@inject EstadoDeAcesso Acesso
+
+<PageTitle>Valores dos convênios · Consultório Financeiro</PageTitle>
+
+<h1>Valores dos convênios</h1>
+<p class="dica">Um reajuste vale a partir da data que você escolher. O que já foi registrado antes não muda.</p>
+
+@if (erro is not null)
+{
+    <p class="mensagem-erro" role="alert">@erro</p>
+}
+@if (tabelas is null)
+{
+    @if (erro is null)
+    {
+        <p class="dica" role="status">Carregando…</p>
+    }
+}
+else
+{
+    @foreach (var convenio in tabelas.GroupBy(t => t.Modalidade))
+    {
+        <h2><Etiqueta Modalidade="convenio.Key" /></h2>
+        <div class="grade">
+            @foreach (var t in convenio)
+            {
+                <CartaoDeValor @key="(t.Modalidade, t.Tipo)" Tabela="t" Mudou="CarregarAsync" />
+            }
+            <DiaDoConvenio Convenio="convenio.Key" Dia="vencimentos.Find(v => v.Convenio == convenio.Key)?.Dia" />
+        </div>
+    }
+}
+
+@code {
+    private List<TabelaDeValorResponse>? tabelas;
+    private List<VencimentoDoConvenioResponse> vencimentos = [];
+    private string? erro;
+
+    protected override Task OnInitializedAsync() => CarregarAsync();
+
+    private async Task CarregarAsync()
+    {
+        erro = null;
+        try
+        {
+            await Acesso.ProtegidoAsync(async () =>
+            {
+                vencimentos = await Api.LerAsync<List<VencimentoDoConvenioResponse>>("api/valores/vencimentos");
+                tabelas = await Api.LerAsync<List<TabelaDeValorResponse>>("api/valores");
+            });
+        }
+        catch (FalhaDaApiException e)
+        {
+            erro = e.Message;
+        }
+    }
+}

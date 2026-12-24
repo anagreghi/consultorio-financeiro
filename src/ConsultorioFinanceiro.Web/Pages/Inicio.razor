@@ -1,10 +1,183 @@
 @page "/"
-@inject EstadoDeAcesso Acesso
+@inherits TelaComApi
+@inject Calendario Calendario
 
-<PageTitle>Início · Consultório Financeiro</PageTitle>
+<PageTitle>Painel · Consultório Financeiro</PageTitle>
 
-<h1>Olá, @Acesso.Atual?.Usuario</h1>
-<section class="cartao vazio">
-    <h2>Ainda não há nada para mostrar</h2>
-    <p class="dica">O cadastro de pacientes e os valores dos atendimentos chegam na próxima etapa.</p>
-</section>
+<div class="cabecalho">
+    <h1>Olá, @Acesso.Atual?.Usuario</h1>
+    <a class="btn" href="sessoes/nova">Registrar sessão</a>
+</div>
+
+<div class="filtros filtros-iguais">
+    <label>
+        Período
+        <select value="@(porAno ? "ano" : "mes")" @onchange="MudarPeriodoAsync">
+            <option value="mes">Um mês</option>
+            <option value="ano">Um ano</option>
+        </select>
+    </label>
+    <label>
+        Modalidade
+        <select @bind="modalidade" @bind:after="CarregarAsync">
+            <option value="">Todas</option>
+            @foreach (var m in Enum.GetValues<Modalidade>())
+            {
+                <option value="@m">@Formatos.Nome(m)</option>
+            }
+        </select>
+    </label>
+</div>
+<SeletorDeMes Mes="inicio" MesChanged="MudarInicioAsync" PorAno="porAno" />
+
+@if (Erro is not null)
+{
+    <p class="mensagem-erro" role="alert">@Erro</p>
+}
+@if (painel is null)
+{
+    @if (Erro is null)
+    {
+        <p class="dica" role="status">Carregando…</p>
+    }
+}
+else
+{
+    var p = painel.Periodo;
+    <div class="painel @(Ocupado ? "atualizando" : null)" aria-busy="@(Ocupado ? "true" : "false")">
+        <dl class="indicadores" aria-label="Indicadores do período">
+            <div class="cartao"><dt>Produção bruta</dt><dd>@Formatos.Moeda(p.BrutoCentavos)</dd></div>
+            <div class="cartao"><dt>Líquido, após descontos</dt><dd>@Formatos.Moeda(p.LiquidoCentavos)</dd></div>
+            <div class="cartao"><dt>Recebido</dt><dd>@Formatos.Moeda(p.RecebidoCentavos)</dd></div>
+            <div class="cartao"><dt>Atendimentos realizados</dt><dd>@p.Atendimentos</dd></div>
+        </dl>
+        <p class="dica">A produção conta no mês do atendimento; o recebido, no dia em que o dinheiro entrou.</p>
+
+        <section class="cartao">
+            <div class="cabecalho">
+                <h2>A receber hoje</h2>
+                <a href="recebimentos">Ver cobranças</a>
+            </div>
+            <dl class="resumo" aria-label="A receber hoje">
+                <div><dt>Pendente, no prazo</dt><dd>@Formatos.Moeda(painel.AReceber.PendenteCentavos)</dd></div>
+                <div><dt>Em atraso</dt><dd class="@(painel.AReceber.EmAtrasoCentavos > 0 ? "atrasado" : null)">@Formatos.Moeda(painel.AReceber.EmAtrasoCentavos)</dd></div>
+            </dl>
+            <h3>Previsão por mês de vencimento</h3>
+            <GraficoDeColunas Titulo="Previsão de recebimentos por mês" Colunas="colunasDaPrevisao" Series="serieDaPrevisao" />
+            <details>
+                <summary>Ver em tabela</summary>
+                <dl class="numeros" aria-label="Previsão por mês">
+                    @foreach (var m in painel.AReceber.Previsao)
+                    {
+                        <div><dt>@Formatos.Mes(m.Mes)</dt><dd>@Formatos.Moeda(m.ValorCentavos)</dd></div>
+                    }
+                    <div><dt>Depois disso</dt><dd>@Formatos.Moeda(painel.AReceber.DepoisCentavos)</dd></div>
+                </dl>
+            </details>
+            @if (painel.AReceber.DepoisCentavos > 0)
+            {
+                <p class="dica">Mais @Formatos.Moeda(painel.AReceber.DepoisCentavos) vencem depois de @Formatos.Mes(painel.AReceber.Previsao[^1].Mes).</p>
+            }
+        </section>
+
+        @if (modalidade is null)
+        {
+            <section class="cartao">
+                <h2>Faturamento por modalidade, @NomeDoPeriodo</h2>
+                @if (p.BrutoCentavos == 0 && p.Atendimentos == 0)
+                {
+                    <p class="dica">Nada produzido neste período.</p>
+                }
+                else
+                {
+                    <ul class="modalidades">
+                        @foreach (var m in painel.Modalidades)
+                        {
+                            <li @key="m.Modalidade">
+                                <span class="cabecalho">
+                                    <Etiqueta Modalidade="m.Modalidade" />
+                                    <strong>@Formatos.Moeda(m.Totais.BrutoCentavos)</strong>
+                                </span>
+                                <svg class="barra @Etiqueta.ClasseDa(m.Modalidade)" width="100%" height="12" aria-hidden="true">
+                                    <rect class="trilho" width="100%" height="12" rx="4" />
+                                    <rect class="valor-da-barra" width="@ParteDoMaior(m)" height="12" rx="4" />
+                                </svg>
+                                <small>@Atendimentos(m.Totais.Atendimentos)@(m.Modalidade.EhConvenio() ? $", líquido de {Formatos.Moeda(m.Totais.LiquidoCentavos)}" : null)</small>
+                            </li>
+                        }
+                    </ul>
+                    <p class="dica">Valores brutos. A avaliação conta por parcela, no mês em que ela vence.</p>
+                }
+            </section>
+        }
+
+        <section class="cartao">
+            <h2>Mês a mês em @inicio.Year</h2>
+            <GraficoDeColunas Titulo="@($"Produção líquida e recebido por mês em {inicio.Year}")" Colunas="colunasDosMeses" Series="seriesDosMeses" />
+            <TabelaDoHistorico Titulo="@($"Histórico mensal de {inicio.Year}")" Periodo="Mês" Linhas="painel.Meses" Nome="d => Formatos.MesCurto(d)" />
+        </section>
+
+        <section class="cartao">
+            <h2>Ano a ano</h2>
+            <GraficoDeColunas Titulo="Produção líquida e recebido por ano" Colunas="colunasDosAnos" Series="seriesDosAnos" />
+            <TabelaDoHistorico Titulo="Histórico anual" Periodo="Ano" Linhas="painel.Anos" Nome="d => d.Year.ToString()" />
+        </section>
+    </div>
+}
+
+@code {
+    private PainelResponse? painel;
+    private DateOnly inicio;
+    private bool porAno;
+    private Modalidade? modalidade;
+    private int pedidoAtual;
+
+    private List<GraficoDeColunas.Coluna> colunasDaPrevisao = [], colunasDosMeses = [], colunasDosAnos = [];
+    private List<GraficoDeColunas.Serie> serieDaPrevisao = [], seriesDosMeses = [], seriesDosAnos = [];
+
+    private string NomeDoPeriodo => porAno ? inicio.Year.ToString() : Formatos.Mes(inicio);
+
+    protected override Task OnInitializedAsync() => MudarInicioAsync(RegrasDeCobranca.Competencia(Calendario.Hoje));
+
+    private Task MudarInicioAsync(DateOnly? novo)
+    {
+        inicio = novo!.Value;
+        return CarregarAsync();
+    }
+
+    private Task MudarPeriodoAsync(ChangeEventArgs e)
+    {
+        porAno = e.Value?.ToString() == "ano";
+        return CarregarAsync();
+    }
+
+    private Task CarregarAsync()
+    {
+        var meu = ++pedidoAtual;
+        var endereco = $"api/painel?ano={inicio.Year}" + (porAno ? null : $"&mes={inicio.Month}") + (modalidade is { } m ? $"&modalidade={m}" : null);
+        return ExecutarAsync(async () =>
+        {
+            var resposta = await Api.LerAsync<PainelResponse>(endereco);
+            if (meu != pedidoAtual) // um pedido mais antigo pode responder depois
+                return;
+            painel = resposta;
+            colunasDaPrevisao = [.. painel.AReceber.Previsao.Select(p => new GraficoDeColunas.Coluna(Formatos.MesCurto(p.Mes), Formatos.Mes(p.Mes)))];
+            serieDaPrevisao = [new("Previsto", "cor-produzido", [.. painel.AReceber.Previsao.Select(p => p.ValorCentavos)])];
+            colunasDosMeses = [.. painel.Meses.Select(l => new GraficoDeColunas.Coluna(Formatos.MesCurto(l.Inicio), Formatos.Mes(l.Inicio)))];
+            seriesDosMeses = Series(painel.Meses);
+            colunasDosAnos = [.. painel.Anos.Select(l => new GraficoDeColunas.Coluna(l.Inicio.Year.ToString(), l.Inicio.Year.ToString()))];
+            seriesDosAnos = Series(painel.Anos);
+        });
+    }
+
+    private static List<GraficoDeColunas.Serie> Series(IReadOnlyList<LinhaDoHistorico> linhas) =>
+    [
+        new("Produção líquida", "cor-produzido", [.. linhas.Select(l => l.Totais.LiquidoCentavos)]),
+        new("Recebido", "cor-recebido", [.. linhas.Select(l => l.Totais.RecebidoCentavos)]),
+    ];
+
+    private string ParteDoMaior(FaturamentoDaModalidade m) =>
+        m.Totais.BrutoCentavos * 100 / Math.Max(1, painel!.Modalidades.Max(o => o.Totais.BrutoCentavos)) + "%";
+
+    private static string Atendimentos(int quantos) => quantos == 1 ? "1 atendimento" : $"{quantos} atendimentos";
+}

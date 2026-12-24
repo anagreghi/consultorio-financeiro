@@ -1,3 +1,4 @@
+using System.Security.Claims;
 using ConsultorioFinanceiro.Api.Dominio;
 using ConsultorioFinanceiro.Contratos;
 using Microsoft.AspNetCore.Antiforgery;
@@ -132,7 +133,7 @@ public static class ConfiguracaoDeAcesso
     /// Sem confirmação recente, responde 403 com o tipo <see cref="TiposDeProblema.ReautenticacaoNecessaria"/>.
     /// </summary>
     public static TBuilder ExigirAutenticacaoRecente<TBuilder>(this TBuilder builder) where TBuilder : IEndpointConventionBuilder =>
-        builder.AddEndpointFilter(async (ctx, proximo) =>
+        builder.WithMetadata(AutenticacaoRecenteExigida.Instancia).AddEndpointFilter(async (ctx, proximo) =>
         {
             var http = ctx.HttpContext;
             var agora = http.RequestServices.GetRequiredService<TimeProvider>().GetUtcNow();
@@ -144,6 +145,34 @@ public static class ConfiguracaoDeAcesso
             return await proximo(ctx);
         });
 
+    /// <summary>
+    /// Exclusão de registro: exige identidade confirmada há pouco e, se der certo, grava no registro de segurança o que
+    /// foi excluído (só o tipo e os números da rota, nunca nome ou dado do paciente).
+    /// </summary>
+    public static RouteHandlerBuilder Exclusao(this RouteHandlerBuilder builder, string oQue) =>
+        builder.ExigirAutenticacaoRecente().AddEndpointFilter(async (ctx, proximo) =>
+        {
+            var resultado = await proximo(ctx);
+            var efetivo = resultado is INestedHttpResult aninhado ? aninhado.Result : resultado;
+            if (efetivo is IStatusCodeHttpResult { StatusCode: >= 200 and < 300 })
+            {
+                var http = ctx.HttpContext;
+                var numeros = http.Request.RouteValues.Select(r => $"{r.Key}={r.Value}");
+                int? usuaria = int.TryParse(http.User.FindFirstValue(ClaimTypes.NameIdentifier), out var id) ? id : null;
+                await http.RequestServices.GetRequiredService<RegistroDeSeguranca>().RegistrarAsync(
+                    TiposDeEvento.Exclusao, usuaria, $"{oQue} {string.Join(' ', numeros)}", http.RequestAborted);
+            }
+            return resultado;
+        });
+
     private static Task Responder(HttpContext http, int status, string detalhe) =>
         TypedResults.Problem(detalhe, statusCode: status).ExecuteAsync(http);
+}
+
+/// <summary>Marca as rotas que passam por <see cref="ConfiguracaoDeAcesso.ExigirAutenticacaoRecente"/>.</summary>
+public sealed class AutenticacaoRecenteExigida
+{
+    public static readonly AutenticacaoRecenteExigida Instancia = new();
+
+    private AutenticacaoRecenteExigida() { }
 }

@@ -1,0 +1,12 @@
+<span class="estado @Classe">@Formatos.Nome(Situacao)</span>
+
+@code {
+    [Parameter, EditorRequired] public SituacaoDaCobranca Situacao { get; set; }
+
+    private string? Classe => Situacao switch
+    {
+        SituacaoDaCobranca.EmAtraso => "estado-atraso",
+        SituacaoDaCobranca.Paga => "estado-paga",
+        _ => null,
+    };
+}

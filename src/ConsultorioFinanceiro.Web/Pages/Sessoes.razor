@@ -1,0 +1,202 @@
+@page "/sessoes"
+@inject ClienteApi Api
+@inject EstadoDeAcesso Acesso
+@inject Calendario Calendario
+
+<PageTitle>Sessões · Consultório Financeiro</PageTitle>
+
+<div class="cabecalho">
+    <h1>Sessões</h1>
+    <a class="btn" href="sessoes/nova">Registrar sessão</a>
+</div>
+
+@if (Paciente is not null)
+{
+    <p class="aviso linha">
+        <span>Só as sessões de <strong>@(nomeDoPaciente ?? "um paciente")</strong>.</span>
+        <a href="sessoes">Ver de todos</a>
+    </p>
+}
+
+<SeletorDeMes Mes="filtro.Mes" MesChanged="MudarMesAsync" />
+
+<div class="filtros filtros-iguais">
+    <label>
+        Período
+        <select value="@(filtro.Mes is null ? "todos" : "mes")" @onchange="MudarPeriodoAsync">
+            <option value="mes">Um mês</option>
+            <option value="todos">Todos os meses</option>
+        </select>
+    </label>
+    <label>
+        Modalidade
+        <select @bind="filtro.Modalidade" @bind:after="PrimeiraPaginaAsync">
+            <option value="">Todas</option>
+            @foreach (var m in Enum.GetValues<Modalidade>())
+            {
+                <option value="@m">@Formatos.Nome(m)</option>
+            }
+        </select>
+    </label>
+    <label>
+        Situação
+        <select @bind="filtro.Situacao" @bind:after="PrimeiraPaginaAsync">
+            <option value="">Todas</option>
+            @foreach (var s in Enum.GetValues<SituacaoDaSessao>())
+            {
+                <option value="@s">@Formatos.Nome(s)</option>
+            }
+        </select>
+    </label>
+    <label>
+        Guia
+        <select @bind="filtro.Guia" @bind:after="PrimeiraPaginaAsync">
+            <option value="">Todas</option>
+            @foreach (var g in Enum.GetValues<SituacaoDaGuia>())
+            {
+                <option value="@g">@Formatos.Nome(g)</option>
+            }
+        </select>
+    </label>
+</div>
+
+@if (erro is not null)
+{
+    <p class="mensagem-erro" role="alert">@erro</p>
+}
+@if (busca is null)
+{
+    @if (erro is null)
+    {
+        <p class="dica" role="status">Carregando…</p>
+    }
+}
+else
+{
+    <dl class="resumo cartao">
+        <div><dt>Atendimentos</dt><dd>@busca.Atendimentos</dd></div>
+        <div><dt>Bruto</dt><dd>@Formatos.Moeda(busca.BrutoCentavos)</dd></div>
+        <div><dt>Líquido</dt><dd>@Formatos.Moeda(busca.LiquidoCentavos)</dd></div>
+    </dl>
+    @if (busca.Pagina.Total == 0)
+    {
+        <section class="cartao">
+            <h2>Nenhuma sessão aqui</h2>
+            <p class="dica">Mude o mês ou os filtros, ou registre uma sessão.</p>
+        </section>
+    }
+    else
+    {
+        <p class="dica" role="status">@(busca.Pagina.Total == 1 ? "1 registro" : $"{busca.Pagina.Total} registros"), contando faltas e cancelamentos.</p>
+        <ul class="lista">
+            @foreach (var s in busca.Pagina.Itens)
+            {
+                <li class="sessao" @key="s.Id">
+                    <span>@(filtro.Mes is null ? Formatos.Data(s.Data) : Formatos.DiaCurto(s.Data))</span>
+                    <NavLink href="@($"sessoes/{s.Id}")">@s.Paciente</NavLink>
+                    <span class="linha">
+                        <Etiqueta Modalidade="s.Modalidade" />
+                        @if (s.Tipo is { } tipo)
+                        {
+                            <Etiqueta Modalidade="s.Modalidade" Tipo="tipo" />
+                        }
+                        <span>@Formatos.Nome(s.Situacao)</span>
+                    </span>
+                    @if (s.Guia is { } guia)
+                    {
+                        var possiveis = RegrasDeSessao.GuiasPossiveis(s.Modalidade, s.Situacao);
+                        @if (possiveis.Count > 1)
+                        {
+                            <label class="guia">
+                                Guia
+                                <select value="@guia" @onchange="e => MudarGuiaAsync(s, e)">
+                                    @foreach (var g in possiveis)
+                                    {
+                                        <option value="@g">@Formatos.Nome(g)</option>
+                                    }
+                                </select>
+                            </label>
+                        }
+                        else
+                        {
+                            <span class="guia">Guia: @Formatos.Nome(guia).ToLowerInvariant()</span>
+                        }
+                    }
+                    else
+                    {
+                        <span class="so-computador"></span>
+                    }
+                    <span class="valor">@(RegrasDeSessao.TemValorPorSessao(s.Modalidade) ? Formatos.Moeda(s.LiquidoCentavos) : "Por parcelas")</span>
+                </li>
+            }
+        </ul>
+        <Paginas Atual="busca.Pagina.Pagina" Total="busca.Pagina.TotalDePaginas" IrPara="IrParaAsync" />
+    }
+}
+
+@code {
+    /// <summary>Id do paciente, vindo do cadastro. O nome não vai no endereço.</summary>
+    [SupplyParameterFromQuery] public int? Paciente { get; set; }
+
+    private readonly BuscarSessoesRequest filtro = new();
+    private BuscaDeSessoesResponse? busca;
+    private string? erro, nomeDoPaciente;
+    private int pedidoAtual;
+
+    protected override void OnInitialized() => filtro.Mes = Calendario.Hoje;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (busca is not null && filtro.PacienteId == Paciente)
+            return;
+        (filtro.PacienteId, nomeDoPaciente) = (Paciente, null);
+        if (Paciente is not null)
+            filtro.Mes = null; // quem vem do cadastro quer o histórico
+        await IrParaAsync(1);
+        if (Paciente is { } id)
+            await ExecutarAsync(async () => nomeDoPaciente = (await Api.LerAsync<PacienteResponse>($"api/pacientes/{id}")).Nome);
+    }
+
+    private Task PrimeiraPaginaAsync() => IrParaAsync(1);
+
+    private Task MudarMesAsync(DateOnly? mes)
+    {
+        filtro.Mes = mes;
+        return IrParaAsync(1);
+    }
+
+    private Task MudarPeriodoAsync(ChangeEventArgs e) => MudarMesAsync(e.Value?.ToString() == "todos" ? null : Calendario.Hoje);
+
+    private Task IrParaAsync(int numero)
+    {
+        var meu = ++pedidoAtual;
+        filtro.Pagina = numero;
+        return ExecutarAsync(async () =>
+        {
+            var resposta = await Api.GravarAsync<BuscaDeSessoesResponse>("api/sessoes/buscar", filtro);
+            if (meu == pedidoAtual) // uma busca mais antiga pode responder depois
+                busca = resposta;
+        });
+    }
+
+    private async Task MudarGuiaAsync(SessaoResponse sessao, ChangeEventArgs e)
+    {
+        await ExecutarAsync(() => Api.AlterarAsync<SessaoResponse>($"api/sessoes/{sessao.Id}/guia",
+            new GuiaRequest(Enum.Parse<SituacaoDaGuia>(e.Value!.ToString()!))));
+        if (erro is null)
+            await IrParaAsync(busca!.Pagina.Pagina);
+    }
+
+    private async Task ExecutarAsync(Func<Task> acao)
+    {
+        erro = null;
+        try
+        {
+            await Acesso.ProtegidoAsync(acao);
+        }
+        catch (FalhaDaApiException ex)
+        {
+            erro = ex.Message;
+        }
+    }
+}

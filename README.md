@@ -3,8 +3,9 @@
 Sistema web de **controle financeiro e registro de atendimentos** para uma psicóloga autônoma, no computador e no
 celular. Uso individual: uma única usuária.
 
-**Situação:** fase 1 de 7 (base). Já funcionam o login com passkey ou senha, a troca de senha, o controle das sessões
-e a estrutura das telas. O cadastro de pacientes e os valores entram na fase 2.
+**Situação:** fase 5 de 7. Já funcionam o login com passkey ou senha, a troca de senha, o controle das sessões de
+acesso, o cadastro de pacientes, os valores dos convênios com reajuste por data, o registro de sessões, com faltas e
+guias, os recebimentos e o painel. A importação e a exportação do Excel entram na fase 6.
 
 ## Tecnologias
 
@@ -51,6 +52,8 @@ O banco e as chaves do login ficam em `src/ConsultorioFinanceiro.Api/dados`, for
 dotnet test
 ```
 
+O que foi conferido com o sistema rodando, a cada fase, está em [docs/homologacao.md](docs/homologacao.md).
+
 ## Rodar com Docker
 
 ```bash
@@ -64,6 +67,25 @@ docker run -p 8080:8080 -v consultorio-dados:/data \
 
 Abra http://localhost:8080. `Development` é só para testar no próprio computador, sem HTTPS: em produção não o use,
 porque fora dele o login só funciona por HTTPS.
+
+## Regras de valor
+
+- Dinheiro em centavos e percentual em centésimos (8% = 800), sempre inteiros. O desconto é calculado e arredondado em um
+  só lugar: `CalculoDeValor`, no projeto `Contratos`
+- O valor do convênio vem da tabela, conforme a data. Nas outras modalidades, vem do cadastro do paciente
+- Reajuste cria um valor novo com data de início e nunca edita o anterior. Só o mais recente pode ser desfeito
+- A sessão guarda uma cópia do valor e do percentual do dia: reajuste ou mudança no cadastro não altera o que já foi
+  registrado. Mudar a data ou o tipo de uma sessão de convênio busca o valor da nova data
+- Faltas, valor zero e estados da guia ficam em `RegrasDeSessao`, no projeto `Contratos`
+- Cada sessão com valor e cada parcela de avaliação vira uma cobrança. Pendente, paga em parte, paga e em atraso são
+  calculados a partir dos pagamentos e do vencimento, nunca gravados
+- A competência é o mês do atendimento, ou o do vencimento, no caso da parcela. A data do recebimento é outro campo
+- O vencimento padrão fica em `RegrasDeCobranca`, no projeto `Contratos`: mês seguinte, no dia combinado ou no último
+- Um recebimento pode pagar várias cobranças. O que sobra é crédito de quem pagou
+- No painel, a produção conta no mês do atendimento, ou do vencimento, no caso da parcela de avaliação. O recebido conta no
+  dia em que o dinheiro entrou, e o crédito ainda não usado fica na modalidade de quem pagou. Pendente e em atraso são vistos
+  de hoje e não se sobrepõem. O banco soma por mês e modalidade; `Painel` monta os quadros
+- "Hoje" segue o fuso `America/Sao_Paulo`, em `Calendario`
 
 ## Configuração
 
@@ -127,7 +149,9 @@ inteiro. Item por item:
 
 **2. Acesso mínimo**: toda rota da API exige login completo por padrão (quem for pública precisa dizer
 `AllowAnonymous`); com a senha provisória, só a troca de senha funciona. A remoção de passkey confere a dona na
-própria consulta ao banco (sem IDOR). Os arquivos do site são públicos e não contêm dados.
+própria consulta ao banco (sem IDOR); os demais registros pertencem à única usuária do sistema. Os arquivos do site são
+públicos e não contêm dados. Paciente, valor e cobrança nunca vão por extenso no endereço das telas, só o número do
+registro, e a busca por nome vai no corpo do pedido, para o nome não aparecer em URLs nem logs.
 
 **3. Sessão**
 - Cookie `__Host-consultorio-acesso`: `HttpOnly`, `Secure`, `SameSite=Strict`, `Path=/`, sem `Domain`. O token
@@ -135,8 +159,11 @@ própria consulta ao banco (sem IDOR). Os arquivos do site são públicos e não
 - Termina com **15 minutos sem uso** e, em qualquer caso, **12 horas depois da entrada** (o início fica gravado no
   cookie e é conferido a cada pedido; reautenticar não estende esse prazo).
 - **Reautenticação** (senha ou passkey nos últimos 10 minutos) antes de ações sensíveis: trocar a senha, cadastrar ou
-  remover passkey. O filtro `ExigirAutenticacaoRecente()` serve para qualquer rota futura (exportar, excluir, mudar
-  dados bancários); a tela pede a confirmação e repete a ação sozinha.
+  remover passkey e **toda exclusão** (sessão, recebimento, avaliação, reajuste de valor desfeito e pagamento
+  desaplicado de uma cobrança). As exclusões usam `Exclusao("...")`, que aplica o filtro `ExigirAutenticacaoRecente()` e
+  grava o evento no registro de segurança; um teste confere que toda rota `DELETE` da API passa pelo filtro. Exportar e
+  mudar dados bancários, quando existirem (a exportação entra na fase 6; hoje o sistema não guarda dados bancários),
+  usam o mesmo filtro. A tela pede a confirmação e repete a ação sozinha.
 - "Sair" apaga o cookie; "**Encerrar todas as sessões**" troca o selo da conta e derruba todos os aparelhos. Trocar a
   senha também encerra os outros aparelhos.
 - Em desenvolvimento (`http://localhost`) os cookies ficam sem o prefixo `__Host-`, que exige HTTPS.
@@ -147,7 +174,7 @@ variável de ambiente ou cofre da hospedagem.
 **5. Registro**: tabela `EventosDeSeguranca`, só-inclusão (gatilhos no banco recusam UPDATE e DELETE), com corrente
 de hashes: cada evento guarda o SHA-256 do anterior mais o próprio conteúdo. Eventos: login ok e com falha (senha ou
 passkey), bloqueio, reautenticação, saída, saída de todos, troca e redefinição de senha, passkey cadastrada e
-removida. Guarda data, tipo, usuária, IP e um detalhe curto; nunca senha, token, CPF ou o usuário digitado numa
+removida, e exclusões (só o tipo e o número do registro, nunca nome ou dado do paciente). Guarda data, tipo, usuária, IP e um detalhe curto; nunca senha, token, CPF ou o usuário digitado numa
 tentativa errada (às vezes é a senha no campo errado). A verificação roda a cada início e pelo comando
 `verificar-registro`.
 
@@ -157,14 +184,18 @@ testes, `dotnet list package --vulnerable --include-transitive` (falha com qualq
 NuGet, actions e imagem Docker. Consultas ao banco só pelo EF Core (parametrizadas).
 
 **7. Configuração**: CSP estrita (`script-src 'self' 'wasm-unsafe-eval'`, sem `unsafe-inline` nem `unsafe-eval`,
-`frame-ancestors 'none'`, `object-src 'none'`); o site não tem script nem estilo inline, e a ponte com o WebAuthn é o
-módulo `wwwroot/js/passkeys.js`. Também `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`,
+`frame-ancestors 'none'`, `object-src 'none'`, `style-src 'self'`); o site não tem script nem estilo inline (nem
+atributo `style`, que a CSP também bloqueia), e a ponte com o WebAuthn é o módulo `wwwroot/js/passkeys.js`. Os gráficos
+do painel são SVG desenhado pelo próprio Blazor, posicionado só com atributos do SVG e classes do `app.css`, sem
+biblioteca nem script de terceiros. Também `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`,
 `Permissions-Policy` (passkeys só neste endereço; câmera, microfone, localização etc. desligados),
 `Cross-Origin-Opener-Policy`, CORS fechado (nenhuma origem liberada), erros sem detalhe interno e `Cache-Control:
 no-store` nas respostas da API.
 
-**8/9. Dados e LGPD**: nesta fase o banco guarda só a conta, as passkeys e o registro de segurança. O IP fica no
-registro por segurança (interesse legítimo); os dados de pacientes chegam na fase 2, com o mínimo necessário. As
+**8/9. Dados e LGPD**: o banco guarda a conta, as passkeys, o registro de segurança e, dos pacientes, só o que o
+controle financeiro precisa (nome, um contato, modalidade, valores, forma de pagamento e observações); nada de CPF nem
+prontuário. Paciente não é apagado, só inativado, porque o histórico financeiro depende dele. O IP fica no registro por
+segurança (interesse legítimo). As
 chaves que protegem o cookie ficam sem criptografia própria em `/data`: quem lê esse disco lê também o banco, então o
 acesso a ele deve ser restrito.
 

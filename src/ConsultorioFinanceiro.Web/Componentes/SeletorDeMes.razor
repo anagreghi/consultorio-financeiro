@@ -1,0 +1,16 @@
+<div class="mes" role="group" aria-label="@(PorAno ? "Ano" : "Mês")">
+    <button type="button" class="btn btn-sec" aria-label="@(PorAno ? "Ano anterior" : "Mês anterior")" disabled="@(Mes is null)" @onclick="() => MudarAsync(-1)">‹</button>
+    <strong aria-live="polite">@(Mes is not { } mes ? "Todos os meses" : PorAno ? mes.Year.ToString() : Formatos.Mes(mes))</strong>
+    <button type="button" class="btn btn-sec" aria-label="@(PorAno ? "Próximo ano" : "Próximo mês")" disabled="@(Mes is null)" @onclick="() => MudarAsync(1)">›</button>
+</div>
+
+@code {
+    /// <summary>Qualquer dia do mês. Null: todos os meses.</summary>
+    [Parameter] public DateOnly? Mes { get; set; }
+    [Parameter] public EventCallback<DateOnly?> MesChanged { get; set; }
+
+    /// <summary>Anda de ano em ano.</summary>
+    [Parameter] public bool PorAno { get; set; }
+
+    private Task MudarAsync(int passo) => MesChanged.InvokeAsync(RegrasDeCobranca.Competencia(Mes!.Value).AddMonths(PorAno ? passo * 12 : passo));
+}

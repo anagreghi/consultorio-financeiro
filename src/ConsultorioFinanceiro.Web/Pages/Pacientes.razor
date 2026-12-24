@@ -1,0 +1,146 @@
+@page "/pacientes"
+@implements IDisposable
+@inject ClienteApi Api
+@inject EstadoDeAcesso Acesso
+
+<PageTitle>Pacientes · Consultório Financeiro</PageTitle>
+
+<div class="cabecalho">
+    <h1>Pacientes</h1>
+    <a class="btn" href="pacientes/novo">Novo paciente</a>
+</div>
+
+<div class="filtros">
+    <label class="largo">
+        Buscar por nome
+        <input type="search" value="@filtro.Nome" @oninput="Digitar" autocomplete="off" maxlength="120" />
+    </label>
+    <label>
+        Modalidade
+        <select @bind="filtro.Modalidade" @bind:after="PrimeiraPaginaAsync">
+            <option value="">Todas</option>
+            @foreach (var m in Enum.GetValues<Modalidade>())
+            {
+                <option value="@m">@Formatos.Nome(m)</option>
+            }
+        </select>
+    </label>
+    <label>
+        Situação
+        <select @bind="situacao" @bind:after="PrimeiraPaginaAsync">
+            <option value="ativos">Ativos</option>
+            <option value="inativos">Inativos</option>
+            <option value="todos">Todos</option>
+        </select>
+    </label>
+</div>
+
+@if (erro is not null)
+{
+    <p class="mensagem-erro" role="alert">@erro</p>
+}
+@if (pagina is null)
+{
+    @if (erro is null)
+    {
+        <p class="dica" role="status">Carregando…</p>
+    }
+}
+else
+{
+    <p class="dica" role="status">@(pagina.Total == 1 ? "1 paciente" : $"{pagina.Total} pacientes")</p>
+    @if (pagina.Total == 0)
+    {
+        <section class="cartao">
+            <h2>Nenhum paciente aqui</h2>
+            <p class="dica">@(TemFiltro ? "Mude a busca ou os filtros para ver outros." : "Cadastre o primeiro em “Novo paciente”.")</p>
+        </section>
+    }
+    else
+    {
+        <ul class="lista">
+            @foreach (var p in pagina.Itens)
+            {
+                <li @key="p.Id">
+                    <a href="pacientes/@p.Id">
+                        <strong>@p.Nome</strong>
+                        <span class="linha">
+                            <Etiqueta Modalidade="p.Modalidade" />
+                            @if (!p.Ativo)
+                            {
+                                <span class="etiqueta">Inativo</span>
+                            }
+                            @if (!p.ContratoAssinado)
+                            {
+                                <span class="dica">Sem contrato assinado</span>
+                            }
+                        </span>
+                        <span class="valor">@(p.ValorCentavos is { } v ? Formatos.Moeda(v) : p.Modalidade.EhConvenio() ? "Valor do convênio" : "Valor contratado à parte")</span>
+                    </a>
+                </li>
+            }
+        </ul>
+    }
+    @if (pagina.TotalDePaginas > 1)
+    {
+        <nav class="paginas" aria-label="Páginas">
+            <button type="button" class="btn btn-sec" disabled="@(pagina.Pagina <= 1)" @onclick="() => IrParaAsync(pagina.Pagina - 1)">Anterior</button>
+            <span>Página @pagina.Pagina de @pagina.TotalDePaginas</span>
+            <button type="button" class="btn btn-sec" disabled="@(pagina.Pagina >= pagina.TotalDePaginas)" @onclick="() => IrParaAsync(pagina.Pagina + 1)">Próxima</button>
+        </nav>
+    }
+}
+
+@code {
+    private readonly BuscarPacientesRequest filtro = new();
+    private string situacao = "ativos";
+    private PaginaResponse<PacienteResumo>? pagina;
+    private string? erro;
+    private int pedidoAtual;
+    private CancellationTokenSource? espera;
+
+    private bool TemFiltro => !string.IsNullOrWhiteSpace(filtro.Nome) || filtro.Modalidade is not null || situacao != "ativos";
+
+    protected override Task OnInitializedAsync() => IrParaAsync(1);
+
+    private async Task Digitar(ChangeEventArgs e)
+    {
+        filtro.Nome = e.Value?.ToString();
+        // espera uma pausa na digitação em vez de buscar a cada letra
+        espera?.Cancel();
+        espera = new();
+        try
+        {
+            await Task.Delay(300, espera.Token);
+        }
+        catch (OperationCanceledException)
+        {
+            return;
+        }
+        await PrimeiraPaginaAsync();
+    }
+
+    private Task PrimeiraPaginaAsync() => IrParaAsync(1);
+
+    private async Task IrParaAsync(int numero)
+    {
+        var meu = ++pedidoAtual;
+        filtro.Pagina = numero;
+        filtro.Ativo = situacao switch { "ativos" => true, "inativos" => false, _ => null };
+        try
+        {
+            await Acesso.ProtegidoAsync(async () =>
+            {
+                var resposta = await Api.GravarAsync<PaginaResponse<PacienteResumo>>("api/pacientes/buscar", filtro);
+                if (meu == pedidoAtual) // uma busca mais antiga pode responder depois
+                    (pagina, erro) = (resposta, null);
+            });
+        }
+        catch (FalhaDaApiException e)
+        {
+            erro = e.Message;
+        }
+    }
+
+    public void Dispose() => espera?.Cancel();
+}

@@ -118,7 +118,7 @@ public static class AcessoEndpoints
         switch (await acesso.ReautenticarAsync(usuaria, pedido.Senha!, ct))
         {
             case ResultadoDaSenha.Incorreta:
-                return Invalido(nameof(pedido.Senha), "Senha incorreta.");
+                return Respostas.Invalido(nameof(pedido.Senha), "Senha incorreta.");
             case ResultadoDaSenha.Bloqueada:
                 return TypedResults.Problem(Bloqueado, statusCode: StatusCodes.Status403Forbidden);
         }
@@ -132,15 +132,15 @@ public static class AcessoEndpoints
         if (await acesso.BuscarAsync(http.User, ct) is not { } usuaria)
             return TypedResults.Unauthorized();
         if (pedido.NovaSenha == pedido.SenhaAtual)
-            return Invalido(nameof(pedido.NovaSenha), "A nova senha precisa ser diferente da atual.");
+            return Respostas.Invalido(nameof(pedido.NovaSenha), "A nova senha precisa ser diferente da atual.");
         switch (await acesso.TrocarSenhaAsync(usuaria, pedido.SenhaAtual!, pedido.NovaSenha!, ct))
         {
             case ResultadoDaTroca.SenhaAtualIncorreta:
-                return Invalido(nameof(pedido.SenhaAtual), "A senha atual está incorreta.");
+                return Respostas.Invalido(nameof(pedido.SenhaAtual), "A senha atual está incorreta.");
             case ResultadoDaTroca.Bloqueada:
                 return TypedResults.Problem(Bloqueado, statusCode: StatusCodes.Status403Forbidden);
             case ResultadoDaTroca.Vazada:
-                return Invalido(nameof(pedido.NovaSenha),
+                return Respostas.Invalido(nameof(pedido.NovaSenha),
                     "Esta senha já apareceu em vazamentos de dados na internet e pode ser adivinhada. Escolha outra.");
         }
 
@@ -263,9 +263,6 @@ public static class AcessoEndpoints
         var emitido = ServicoDeAcesso.Horario(http.User, ServicoDeAcesso.ClaimEmitidoEm) ?? agora;
         return GravarCookieAsync(http, usuaria, emitido, agora);
     }
-
-    private static ValidationProblem Invalido(string campo, string erro) =>
-        TypedResults.ValidationProblem(new Dictionary<string, string[]> { [campo] = [erro] });
 
     private static AcessoResponse Resposta(Usuaria usuaria) => new(usuaria.Usuario, usuaria.DeveTrocarSenha);
 }

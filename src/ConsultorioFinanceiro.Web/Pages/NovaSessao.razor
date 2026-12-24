@@ -1,0 +1,98 @@
+@page "/sessoes/nova"
+@inject ClienteApi Api
+@inject EstadoDeAcesso Acesso
+@inject Calendario Calendario
+
+<PageTitle>Registrar sessão · Consultório Financeiro</PageTitle>
+
+<p><a href="sessoes">← Sessões</a></p>
+<h1>Registrar sessão</h1>
+
+@if (registrada is not null)
+{
+    <p class="aviso" role="status">
+        Sessão registrada: @registrada.Paciente, @Formatos.Data(registrada.Data), @Formatos.Nome(registrada.Situacao).ToLowerInvariant()@(registrada.LiquidoCentavos > 0 ? $", {Formatos.Moeda(registrada.LiquidoCentavos)}" : "").
+        <a href="sessoes/@registrada.Id">Corrigir</a>
+    </p>
+}
+
+@if (paciente is null)
+{
+    @if (erro is not null)
+    {
+        <p class="mensagem-erro" role="alert">@erro</p>
+    }
+    <BuscaDePaciente Rotulo="Quem foi atendido?" SoAtivos Escolhido="Escolher" />
+}
+else
+{
+    <div class="cabecalho">
+        <h2>@paciente.Nome</h2>
+        <Etiqueta Modalidade="paciente.Modalidade" />
+    </div>
+    <FormularioDeSessao @key="campos" Campos="campos" Modalidade="paciente.Modalidade" ValorDoConvenio="ValorDoConvenio"
+                        Salvar="SalvarAsync" Ocupado="ocupado" Erro="@erro">
+        <Acoes>
+            <button type="button" class="btn btn-sec" disabled="@ocupado" @onclick="TrocarPaciente">Trocar paciente</button>
+        </Acoes>
+    </FormularioDeSessao>
+}
+
+@code {
+    private List<TabelaDeValorResponse> tabelas = [];
+    private PacienteResumo? paciente;
+    private SessaoRequest campos = new();
+    private SessaoResponse? registrada;
+    private string? erro;
+    private bool ocupado;
+    private DateOnly? ultimaData; // quem lança vários atendimentos atrasados repete a mesma data
+
+    protected override Task OnInitializedAsync() => ExecutarAsync(async () =>
+    {
+        tabelas = await Api.LerAsync<List<TabelaDeValorResponse>>("api/valores");
+    });
+
+    private void Escolher(PacienteResumo escolhido)
+    {
+        (paciente, registrada, erro) = (escolhido, null, null);
+        campos = new()
+        {
+            PacienteId = escolhido.Id,
+            Data = ultimaData ?? Calendario.Hoje,
+            Situacao = SituacaoDaSessao.Presenca,
+            // o mais comum em cada convênio
+            Tipo = escolhido.Modalidade switch
+            {
+                Modalidade.Cabefi => TipoDeAtendimento.Regular,
+                Modalidade.Hospitalar => TipoDeAtendimento.GuiaSimples,
+                _ => null,
+            },
+            ValorCentavos = escolhido.ValorCentavos,
+        };
+    }
+
+    private void TrocarPaciente() => (paciente, erro) = (null, null);
+
+    private ValorCalculado? ValorDoConvenio() => tabelas.ValorEm(paciente!.Modalidade, campos.Tipo, campos.Data);
+
+    private Task SalvarAsync() => ExecutarAsync(async () =>
+    {
+        registrada = await Api.GravarAsync<SessaoResponse>("api/sessoes", campos);
+        ultimaData = registrada.Data;
+        paciente = null;
+    });
+
+    private async Task ExecutarAsync(Func<Task> acao)
+    {
+        (ocupado, erro) = (true, null);
+        try
+        {
+            await Acesso.ProtegidoAsync(acao);
+        }
+        catch (FalhaDaApiException e)
+        {
+            erro = e.Message;
+        }
+        ocupado = false;
+    }
+}

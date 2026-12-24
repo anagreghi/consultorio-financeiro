@@ -90,25 +90,31 @@ public sealed class VazadasDeTeste : IVerificadorDeSenhaVazada
 
 internal static class Aparelho
 {
-    /// <summary>POST como o site faz: busca o token antifalsificação e o envia no cabeçalho.</summary>
-    public static async Task<HttpResponseMessage> GravarAsync(this HttpClient http, string rota, object? corpo = null)
+    /// <summary>Grava como o site faz: busca o token antifalsificação e o envia no cabeçalho.</summary>
+    public static async Task<HttpResponseMessage> EnviarAsync(this HttpClient http, HttpMethod metodo, string rota, object? corpo = null)
     {
         var token = await http.GetFromJsonAsync<TokenResponse>("/api/acesso/token");
-        using var pedido = new HttpRequestMessage(HttpMethod.Post, rota) { Content = corpo is null ? null : JsonContent.Create(corpo) };
+        using var pedido = new HttpRequestMessage(metodo, rota) { Content = corpo is null ? null : JsonContent.Create(corpo) };
         pedido.Headers.Add(TokenResponse.Cabecalho, token!.Token);
         return await http.SendAsync(pedido);
     }
 
-    public static async Task<HttpResponseMessage> ApagarAsync(this HttpClient http, string rota)
-    {
-        var token = await http.GetFromJsonAsync<TokenResponse>("/api/acesso/token");
-        using var pedido = new HttpRequestMessage(HttpMethod.Delete, rota);
-        pedido.Headers.Add(TokenResponse.Cabecalho, token!.Token);
-        return await http.SendAsync(pedido);
-    }
+    public static Task<HttpResponseMessage> GravarAsync(this HttpClient http, string rota, object? corpo = null) =>
+        http.EnviarAsync(HttpMethod.Post, rota, corpo);
+
+    public static Task<HttpResponseMessage> ApagarAsync(this HttpClient http, string rota) =>
+        http.EnviarAsync(HttpMethod.Delete, rota);
 
     public static Task<HttpResponseMessage> ReautenticarAsync(this HttpClient http, string senha) =>
         http.GravarAsync("/api/acesso/reautenticar", new ReautenticarRequest { Senha = senha });
+
+    /// <summary>Entra e troca a senha provisória, para testar o resto do sistema.</summary>
+    public static async Task<HttpClient> DentroAsync(this HttpClient http)
+    {
+        (await http.EntrarAsync(ApiFactory.SenhaInicial)).EnsureSuccessStatusCode();
+        (await http.TrocarSenhaAsync(ApiFactory.SenhaInicial, ApiFactory.SenhaDefinitiva)).EnsureSuccessStatusCode();
+        return http;
+    }
 
     public static Task<HttpResponseMessage> EntrarAsync(this HttpClient http, string senha, string usuario = ApiFactory.Usuario) =>
         http.GravarAsync("/api/acesso/entrar", new EntrarRequest { Usuario = usuario, Senha = senha });

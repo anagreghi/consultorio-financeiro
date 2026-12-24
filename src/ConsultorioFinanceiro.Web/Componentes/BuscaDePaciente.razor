@@ -1,0 +1,77 @@
+@inherits TelaComApi
+@implements IDisposable
+
+<div class="filtros">
+    <label class="largo">
+        @Rotulo
+        <input type="search" value="@busca" @oninput="Digitar" placeholder="Buscar por nome" autocomplete="off" maxlength="120" />
+    </label>
+</div>
+@if (Erro is not null)
+{
+    <p class="mensagem-erro" role="alert">@Erro</p>
+}
+@if (opcoes is null)
+{
+    @if (Erro is null)
+    {
+        <p class="dica" role="status">Carregando…</p>
+    }
+}
+else if (opcoes.Count == 0)
+{
+    <p class="dica" role="status">Nenhum paciente @(SoAtivos ? "ativo " : null)encontrado. <a href="pacientes/novo">Cadastrar paciente</a></p>
+}
+else
+{
+    <ul class="lista" aria-label="Pacientes">
+        @foreach (var p in opcoes)
+        {
+            <li @key="p.Id">
+                <button type="button" class="pessoa" @onclick="() => Escolhido.InvokeAsync(p)">@p.Nome <Etiqueta Modalidade="p.Modalidade" /></button>
+            </li>
+        }
+    </ul>
+}
+
+@code {
+    [Parameter, EditorRequired] public string Rotulo { get; set; } = "";
+    [Parameter] public bool SoAtivos { get; set; }
+    [Parameter] public EventCallback<PacienteResumo> Escolhido { get; set; }
+
+    private IReadOnlyList<PacienteResumo>? opcoes;
+    private string? busca;
+    private int pedidoAtual;
+    private CancellationTokenSource? espera;
+
+    protected override Task OnInitializedAsync() => ExecutarAsync(ListarAsync);
+
+    private async Task ListarAsync()
+    {
+        var meu = ++pedidoAtual;
+        var lista = string.IsNullOrWhiteSpace(busca)
+            ? await Api.LerAsync<List<PacienteResumo>>("api/pacientes/recentes")
+            : (await Api.GravarAsync<PaginaResponse<PacienteResumo>>("api/pacientes/buscar",
+                new BuscarPacientesRequest { Nome = busca, Ativo = SoAtivos ? true : null })).Itens;
+        if (meu == pedidoAtual) // uma busca mais antiga pode responder depois
+            opcoes = lista;
+    }
+
+    private async Task Digitar(ChangeEventArgs e)
+    {
+        busca = e.Value?.ToString();
+        espera?.Cancel();
+        espera = new();
+        try
+        {
+            await Task.Delay(300, espera.Token);
+        }
+        catch (OperationCanceledException)
+        {
+            return;
+        }
+        await ExecutarAsync(ListarAsync);
+    }
+
+    public void Dispose() => espera?.Cancel();
+}

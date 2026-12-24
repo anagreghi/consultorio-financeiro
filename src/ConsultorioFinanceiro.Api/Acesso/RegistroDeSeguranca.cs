@@ -22,6 +22,7 @@ public static class TiposDeEvento
     public const string SenhaRedefinida = "senha-redefinida";
     public const string PasskeyCadastrada = "passkey-cadastrada";
     public const string PasskeyRemovida = "passkey-removida";
+    public const string Exclusao = "exclusao";
 }
 
 /// <param name="Integro">A corrente está completa e nenhum registro foi alterado.</param>

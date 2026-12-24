@@ -1,0 +1,20 @@
+<span class="etiqueta @Classe">@(Tipo is { } t ? Formatos.Nome(t) : Formatos.Nome(Modalidade))</span>
+
+@code {
+    [Parameter, EditorRequired] public Modalidade Modalidade { get; set; }
+
+    /// <summary>Quando informado, a etiqueta mostra o tipo. O atendimento inicial tem cor própria.</summary>
+    [Parameter] public TipoDeAtendimento? Tipo { get; set; }
+
+    private string Classe => Tipo == TipoDeAtendimento.Inicial ? "cor-inicial" : ClasseDa(Modalidade);
+
+    /// <summary>A cor de cada modalidade, a mesma em etiquetas e gráficos.</summary>
+    public static string ClasseDa(Modalidade modalidade) => modalidade switch
+    {
+        Modalidade.Particular => "cor-particular",
+        Modalidade.AvaliacaoNeuropsicologica => "cor-avaliacao",
+        Modalidade.Cabefi => "cor-cabefi",
+        Modalidade.Hospitalar => "cor-hospitalar",
+        _ => "cor-social",
+    };
+}

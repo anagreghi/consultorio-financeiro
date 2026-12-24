@@ -1,0 +1,19 @@
+@typeparam T where T : struct, Enum
+
+<fieldset class="escolhas">
+    <legend>@Titulo</legend>
+    <InputRadioGroup TValue="T?" Value="Valor" ValueChanged="ValorChanged" ValueExpression="() => Valor">
+        @foreach (var opcao in Opcoes)
+        {
+            <label class="escolha" @key="opcao"><InputRadio TValue="T?" Value="@((T?)opcao)" /> @Nome(opcao)</label>
+        }
+    </InputRadioGroup>
+</fieldset>
+
+@code {
+    [Parameter, EditorRequired] public string Titulo { get; set; } = "";
+    [Parameter, EditorRequired] public IReadOnlyList<T> Opcoes { get; set; } = [];
+    [Parameter, EditorRequired] public Func<T, string> Nome { get; set; } = null!;
+    [Parameter] public T? Valor { get; set; }
+    [Parameter] public EventCallback<T?> ValorChanged { get; set; }
+}
