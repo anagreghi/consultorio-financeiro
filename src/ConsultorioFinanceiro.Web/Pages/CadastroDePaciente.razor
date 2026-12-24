@@ -11,6 +11,7 @@
     @if (Id is not null && campos is not null)
     {
         <a href="sessoes?paciente=@Id">Ver sessões</a>
+        <a href="recebimentos?paciente=@Id">Ver cobranças</a>
     }
 </p>
 <div class="cabecalho">
@@ -65,7 +66,16 @@ else
                 }
                 else if (campos.Modalidade == Modalidade.AvaliacaoNeuropsicologica)
                 {
-                    <p class="aviso largo">O valor da avaliação é contratado à parte, com entrada e parcelas. Isso chega na próxima etapa.</p>
+                    <p class="aviso largo">O valor da avaliação tem entrada e parcelas próprias.
+                        @if (Id is null)
+                        {
+                            <text>Você registra logo depois de salvar o cadastro.</text>
+                        }
+                        else
+                        {
+                            <a href="pacientes/@Id/avaliacao">Entrada e parcelas</a>
+                        }
+                    </p>
                 }
                 else
                 {
@@ -101,6 +111,10 @@ else
                     <ValidationMessage For="() => campos.DiaVencimento" />
                 </label>
             </div>
+            @if (campos.Modalidade is Modalidade.Particular or Modalidade.Social)
+            {
+                <p class="dica">No mensal, a sessão vence no mês seguinte, no dia combinado ou no último dia. Por sessão, vence no próprio dia; semanal, em 7 dias; quinzenal, em 15.</p>
+            }
         </section>
 
         <section class="cartao">
@@ -172,8 +186,8 @@ else
     {
         if (Id is null)
         {
-            await Api.GravarAsync<PacienteResponse>("api/pacientes", campos);
-            Navegacao.NavigateTo("pacientes");
+            var novo = await Api.GravarAsync<PacienteResponse>("api/pacientes", campos);
+            Navegacao.NavigateTo(novo.Modalidade == Modalidade.AvaliacaoNeuropsicologica ? $"pacientes/{novo.Id}/avaliacao" : "pacientes");
             return;
         }
         Mostrar(await Api.AlterarAsync<PacienteResponse>($"api/pacientes/{Id}", campos!));

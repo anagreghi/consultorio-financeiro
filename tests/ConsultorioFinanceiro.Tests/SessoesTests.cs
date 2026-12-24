@@ -127,7 +127,8 @@ public sealed class SessoesTests : IAsyncLifetime
 
         // corrigir só a situação, ida e volta, preserva o valor da época
         Assert.Equal((0, 0, 0), Valores(await CorrigirAsync(antiga.Id, Em(antiga.Data, SituacaoDaSessao.FaltaAbonada))));
-        Assert.Equal(antiga, await CorrigirAsync(antiga.Id, Em(antiga.Data)));
+        var devolta = await CorrigirAsync(antiga.Id, Em(antiga.Data));
+        Assert.Equal(antiga with { CobrancaId = devolta.CobrancaId }, devolta); // a cobrança saiu com a falta e nasceu de novo
         // mudar a data busca o valor que valia nela
         Assert.Equal(60_00, (await CorrigirAsync(antiga.Id, Em(Hoje))).BrutoCentavos);
     }

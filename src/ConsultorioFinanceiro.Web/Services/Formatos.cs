@@ -98,6 +98,36 @@ public static partial class Formatos
         _ => forma.ToString(),
     };
 
+    public static string Nome(SituacaoDaCobranca situacao) => situacao switch
+    {
+        SituacaoDaCobranca.Pendente => "Pendente",
+        SituacaoDaCobranca.Parcial => "Paga em parte",
+        SituacaoDaCobranca.EmAtraso => "Em atraso",
+        SituacaoDaCobranca.Paga => "Paga",
+        _ => situacao.ToString(),
+    };
+
+    /// <summary>Ex.: "Sessão de 10/01/2040" ou "Parcela 2 de 3".</summary>
+    public static string Origem(CobrancaResponse c) => c switch
+    {
+        { SessaoData: { } data } => $"Sessão de {Data(data)}",
+        { Parcela: 0 } => "Entrada da avaliação",
+        _ => $"Parcela {c.Parcela} de {c.Parcelas}",
+    };
+
+    public static string Pagador(RecebimentoResponse r) => r.Convenio is { } convenio ? Nome(convenio) : r.Paciente ?? "";
+
+    public static string Cobrancas(int quantas) => quantas switch
+    {
+        0 => "nenhuma cobrança",
+        1 => "1 cobrança",
+        _ => $"{quantas} cobranças",
+    };
+
+    /// <summary>Abre o recebimento com a cobrança já marcada. Só números de registro vão no endereço.</summary>
+    public static string EnderecoParaReceber(CobrancaResponse c) =>
+        (c.Modalidade.EhConvenio() ? $"recebimentos/novo?convenio={c.Modalidade}" : $"recebimentos/novo?paciente={c.PacienteId}") + $"&cobranca={c.Id}";
+
     public static string Nome(Periodicidade periodicidade) => periodicidade switch
     {
         Periodicidade.PorSessao => "Por sessão",

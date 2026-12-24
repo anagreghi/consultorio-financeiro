@@ -1,0 +1,150 @@
+@page "/recebimentos"
+@inherits TelaComApi
+@inject Calendario Calendario
+
+<PageTitle>A receber · Consultório Financeiro</PageTitle>
+
+<AbasDeRecebimentos />
+
+@if (Paciente is not null)
+{
+    <p class="aviso linha">
+        <span>Só as cobranças de <strong>@(nomeDoPaciente ?? "um paciente")</strong>.</span>
+        <a href="recebimentos">Ver de todos</a>
+    </p>
+}
+
+<div class="filtros filtros-iguais">
+    <label>
+        Mês do atendimento
+        <select value="@(filtro.Competencia is null ? "todos" : "mes")" @onchange="MudarPeriodoAsync">
+            <option value="todos">Todos</option>
+            <option value="mes">Um mês</option>
+        </select>
+    </label>
+    <label>
+        Situação
+        <select @bind="filtro.Situacao" @bind:after="PrimeiraPaginaAsync">
+            <option value="@FiltroDeCobranca.EmAberto">Em aberto</option>
+            <option value="@FiltroDeCobranca.EmAtraso">Em atraso</option>
+            <option value="@FiltroDeCobranca.Parciais">Pagas em parte</option>
+            <option value="@FiltroDeCobranca.Pagas">Pagas</option>
+            <option value="">Todas</option>
+        </select>
+    </label>
+    <label>
+        Modalidade
+        <select @bind="filtro.Modalidade" @bind:after="PrimeiraPaginaAsync">
+            <option value="">Todas</option>
+            @foreach (var m in Enum.GetValues<Modalidade>())
+            {
+                <option value="@m">@Formatos.Nome(m)</option>
+            }
+        </select>
+    </label>
+</div>
+@if (filtro.Competencia is not null)
+{
+    <SeletorDeMes Mes="filtro.Competencia" MesChanged="MudarMesAsync" />
+}
+
+@if (Erro is not null)
+{
+    <p class="mensagem-erro" role="alert">@Erro</p>
+}
+@if (busca is null)
+{
+    @if (Erro is null)
+    {
+        <p class="dica" role="status">Carregando…</p>
+    }
+}
+else
+{
+    <dl class="resumo cartao">
+        <div><dt>A receber</dt><dd>@Formatos.Moeda(busca.SaldoCentavos)</dd></div>
+        <div><dt>Em atraso</dt><dd class="@(busca.EmAtrasoCentavos > 0 ? "atrasado" : null)">@Formatos.Moeda(busca.EmAtrasoCentavos)</dd></div>
+        <div><dt>Já recebido</dt><dd>@Formatos.Moeda(busca.RecebidoCentavos)</dd></div>
+    </dl>
+    @if (busca.Pagina.Total == 0)
+    {
+        <section class="cartao">
+            <h2>Nenhuma cobrança aqui</h2>
+            <p class="dica">As cobranças nascem das sessões e das parcelas de avaliação. Mude os filtros para ver outras.</p>
+        </section>
+    }
+    else
+    {
+        <p class="dica" role="status">@(busca.Pagina.Total == 1 ? "1 cobrança" : $"{busca.Pagina.Total} cobranças"), pela ordem de vencimento.</p>
+        <ul class="lista">
+            @foreach (var c in busca.Pagina.Itens)
+            {
+                <li class="sessao cobranca" @key="c.Id">
+                    <span class="nowrap">Vence @Formatos.Data(c.Vencimento)</span>
+                    <a href="recebimentos/cobranca/@c.Id">@c.Paciente</a>
+                    <span class="linha">
+                        <Etiqueta Modalidade="c.Modalidade" />
+                        <Estado Situacao="c.Situacao" />
+                        <span>@Formatos.Origem(c)</span>
+                    </span>
+                    <span class="valor">
+                        <strong>@Formatos.Moeda(c.Situacao == SituacaoDaCobranca.Paga ? c.ValorCentavos : c.SaldoCentavos)</strong>
+                        @if (c.SaldoCentavos > 0 && c.RecebidoCentavos > 0)
+                        {
+                            <small>de @Formatos.Moeda(c.ValorCentavos)</small>
+                        }
+                    </span>
+                    <span>
+                        @if (c.SaldoCentavos > 0)
+                        {
+                            <a class="btn btn-sec" href="@Formatos.EnderecoParaReceber(c)" aria-label="Receber de @c.Paciente, @Formatos.Origem(c)">Receber</a>
+                        }
+                    </span>
+                </li>
+            }
+        </ul>
+        <Paginas Atual="busca.Pagina.Pagina" Total="busca.Pagina.TotalDePaginas" IrPara="IrParaAsync" />
+    }
+}
+
+@code {
+    /// <summary>Id do paciente, vindo do cadastro. O nome não vai no endereço.</summary>
+    [SupplyParameterFromQuery] public int? Paciente { get; set; }
+
+    private readonly BuscarCobrancasRequest filtro = new() { Situacao = FiltroDeCobranca.EmAberto };
+    private BuscaDeCobrancasResponse? busca;
+    private string? nomeDoPaciente;
+    private int pedidoAtual;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (busca is not null && filtro.PacienteId == Paciente)
+            return;
+        (filtro.PacienteId, nomeDoPaciente) = (Paciente, null);
+        await IrParaAsync(1);
+        if (Paciente is { } id && Erro is null)
+            await ExecutarAsync(async () => nomeDoPaciente = (await Api.LerAsync<PacienteResponse>($"api/pacientes/{id}")).Nome);
+    }
+
+    private Task PrimeiraPaginaAsync() => IrParaAsync(1);
+
+    private Task MudarMesAsync(DateOnly? mes)
+    {
+        filtro.Competencia = mes;
+        return IrParaAsync(1);
+    }
+
+    private Task MudarPeriodoAsync(ChangeEventArgs e) => MudarMesAsync(e.Value?.ToString() == "todos" ? null : Calendario.Hoje);
+
+    private Task IrParaAsync(int numero)
+    {
+        var meu = ++pedidoAtual;
+        filtro.Pagina = numero;
+        return ExecutarAsync(async () =>
+        {
+            var resposta = await Api.GravarAsync<BuscaDeCobrancasResponse>("api/cobrancas/buscar", filtro);
+            if (meu == pedidoAtual) // uma busca mais antiga pode responder depois
+                busca = resposta;
+        });
+    }
+}

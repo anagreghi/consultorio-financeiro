@@ -1,0 +1,13 @@
+<div class="mes" role="group" aria-label="Mês">
+    <button type="button" class="btn btn-sec" aria-label="Mês anterior" disabled="@(Mes is null)" @onclick="() => MudarAsync(-1)">‹</button>
+    <strong aria-live="polite">@(Mes is { } mes ? Formatos.Mes(mes) : "Todos os meses")</strong>
+    <button type="button" class="btn btn-sec" aria-label="Próximo mês" disabled="@(Mes is null)" @onclick="() => MudarAsync(1)">›</button>
+</div>
+
+@code {
+    /// <summary>Qualquer dia do mês. Null: todos os meses.</summary>
+    [Parameter] public DateOnly? Mes { get; set; }
+    [Parameter] public EventCallback<DateOnly?> MesChanged { get; set; }
+
+    private Task MudarAsync(int meses) => MesChanged.InvokeAsync(RegrasDeCobranca.Competencia(Mes!.Value).AddMonths(meses));
+}

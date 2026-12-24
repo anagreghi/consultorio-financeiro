@@ -1,0 +1,144 @@
+@page "/pacientes/{Id:int}/avaliacao"
+@inherits TelaComApi
+
+<PageTitle>Entrada e parcelas · Consultório Financeiro</PageTitle>
+
+<p><a href="pacientes/@Id">← Cadastro</a></p>
+<div class="cabecalho">
+    <h1>Entrada e parcelas</h1>
+    @if (avaliacoes is not null && campos is null && paciente!.Modalidade == Modalidade.AvaliacaoNeuropsicologica)
+    {
+        <button type="button" class="btn" @onclick="Contratar">Registrar avaliação</button>
+    }
+</div>
+
+@if (Erro is not null && campos is null)
+{
+    <p class="mensagem-erro" role="alert">@Erro</p>
+}
+@if (avaliacoes is null)
+{
+    @if (Erro is null)
+    {
+        <p class="dica" role="status">Carregando…</p>
+    }
+}
+else
+{
+    <h2>@paciente!.Nome</h2>
+    @if (campos is not null)
+    {
+        <FormularioDeAvaliacao @key="campos" Campos="campos" Pagas="pagas" Salvar="SalvarAsync" Cancelar="Cancelar" Ocupado="Ocupado" Erro="@Erro" />
+    }
+    else if (avaliacoes.Count == 0)
+    {
+        <section class="cartao">
+            <h2>Nenhuma avaliação registrada</h2>
+            <p class="dica">Registre o valor contratado, a entrada e as parcelas para acompanhar o que falta receber.</p>
+        </section>
+    }
+    @if (campos is null)
+    {
+        @foreach (var a in avaliacoes)
+        {
+            <section class="cartao" @key="a.Id" aria-label="Avaliação de @Formatos.Moeda(a.ValorCentavos)">
+                <dl class="numeros">
+                    <div><dt>Valor contratado</dt><dd>@Formatos.Moeda(a.ValorCentavos)</dd></div>
+                    <div><dt>Recebido</dt><dd>@Formatos.Moeda(a.RecebidoCentavos)</dd></div>
+                    <div class="total"><dt>Saldo restante</dt><dd>@Formatos.Moeda(a.SaldoCentavos)</dd></div>
+                </dl>
+                <ul class="historico">
+                    @foreach (var p in a.Parcelas)
+                    {
+                        <li @key="p.Id">
+                            <span class="linha">
+                                <a href="recebimentos/cobranca/@p.Id">@(p.Parcela == 0 ? "Entrada" : $"Parcela {p.Parcela} de {p.Parcelas}")</a>
+                                <span>@Formatos.Moeda(p.ValorCentavos), vence @Formatos.Data(p.Vencimento)</span>
+                                <Estado Situacao="p.Situacao" />
+                            </span>
+                            @if (p.SaldoCentavos > 0)
+                            {
+                                <a href="@Formatos.EnderecoParaReceber(p)" aria-label="Receber @Formatos.Origem(p).ToLowerInvariant()">Receber</a>
+                            }
+                        </li>
+                    }
+                </ul>
+                <div class="acoes">
+                    @if (a.SaldoCentavos > 0)
+                    {
+                        <button type="button" class="btn btn-sec" disabled="@Ocupado" @onclick="() => Alterar(a)">Alterar condições</button>
+                    }
+                    @if (a.RecebidoCentavos == 0)
+                    {
+                        <button type="button" class="btn-texto" disabled="@Ocupado" @onclick="() => ExcluirAsync(a.Id)">@(excluindo == a.Id ? "Confirmar: excluir de vez" : "Excluir")</button>
+                    }
+                </div>
+            </section>
+        }
+    }
+}
+
+@code {
+    [Parameter] public int Id { get; set; }
+
+    private PacienteResponse? paciente;
+    private List<AvaliacaoResponse>? avaliacoes;
+    private AvaliacaoRequest? campos;
+    private HashSet<int> pagas = [];
+    private int? alterando, excluindo;
+
+    protected override Task OnParametersSetAsync()
+    {
+        (avaliacoes, campos) = (null, null);
+        return ExecutarAsync(async () =>
+        {
+            paciente = await Api.LerAsync<PacienteResponse>($"api/pacientes/{Id}");
+            await CarregarAsync();
+        });
+    }
+
+    private async Task CarregarAsync() => avaliacoes = await Api.LerAsync<List<AvaliacaoResponse>>($"api/avaliacoes/paciente/{Id}");
+
+    private void Contratar() => (campos, pagas, alterando, Erro) = (new() { PacienteId = Id, Entrada = new() }, [], null, null);
+
+    private void Alterar(AvaliacaoResponse a)
+    {
+        var parcelas = a.Parcelas.Select(p => (p.Parcela, Pedido: new ParcelaRequest { Id = p.Id, ValorCentavos = p.ValorCentavos, Vencimento = p.Vencimento })).ToList();
+        campos = new()
+        {
+            PacienteId = Id,
+            ValorCentavos = a.ValorCentavos,
+            Entrada = parcelas.Find(p => p.Parcela == 0).Pedido,
+            Parcelas = [.. parcelas.Where(p => p.Parcela > 0).Select(p => p.Pedido)],
+        };
+        pagas = [.. a.Parcelas.Where(p => p.RecebidoCentavos > 0).Select(p => p.Id)];
+        (alterando, Erro) = (a.Id, null);
+    }
+
+    private void Cancelar() => (campos, Erro) = (null, null);
+
+    private Task SalvarAsync() => ExecutarAsync(async () =>
+    {
+        if (alterando is { } id)
+            await Api.AlterarAsync<object?>($"api/avaliacoes/{id}", campos!);
+        else
+            await Api.CriarAsync("api/avaliacoes", campos!);
+        campos = null;
+        await CarregarAsync();
+    });
+
+    private async Task ExcluirAsync(int id)
+    {
+        if (excluindo != id) // o primeiro toque só pergunta
+        {
+            excluindo = id;
+            return;
+        }
+        excluindo = null;
+        await ExecutarAsync(async () =>
+        {
+            await Api.ApagarAsync($"api/avaliacoes/{id}");
+            await CarregarAsync();
+        });
+    }
+}

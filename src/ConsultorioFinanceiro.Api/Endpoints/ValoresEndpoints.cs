@@ -14,6 +14,28 @@ public static class ValoresEndpoints
         valores.MapGet("/", Listar).WithSummary("Valor atual e histórico de cada tipo de atendimento");
         valores.MapPost("/", Reajustar).WithSummary("Registra um valor novo a partir de uma data. O anterior continua no histórico");
         valores.MapDelete("/{id:int}", Desfazer).WithSummary("Desfaz o reajuste mais recente de um tipo de atendimento");
+        valores.MapGet("/vencimentos", ListarVencimentos).WithSummary("Dia em que cada convênio costuma pagar");
+        valores.MapPut("/vencimentos/{convenio}", MudarVencimento).WithSummary("Muda o dia para as próximas sessões. As já registradas não mudam");
+    }
+
+    private static async Task<Ok<List<VencimentoDoConvenioResponse>>> ListarVencimentos(FinanceiroDbContext db, CancellationToken ct)
+    {
+        var dias = await db.VencimentosDeConvenio.AsNoTracking().ToDictionaryAsync(v => v.Convenio, v => v.Dia, ct);
+        return TypedResults.Ok(Enum.GetValues<Modalidade>().Where(m => m.EhConvenio())
+            .Select(m => new VencimentoDoConvenioResponse(m, dias.GetValueOrDefault(m))).ToList());
+    }
+
+    private static async Task<Results<Ok<VencimentoDoConvenioResponse>, ProblemHttpResult>> MudarVencimento(
+        Modalidade convenio, DiaDeVencimentoRequest pedido, FinanceiroDbContext db, CancellationToken ct)
+    {
+        if (!convenio.EhConvenio())
+            return Respostas.NaoEncontrado("Convênio não encontrado.");
+        if (await db.VencimentosDeConvenio.FindAsync([convenio], ct) is { } existente)
+            existente.Dia = pedido.Dia;
+        else
+            db.VencimentosDeConvenio.Add(new() { Convenio = convenio, Dia = pedido.Dia });
+        await db.SaveChangesAsync(ct);
+        return TypedResults.Ok(new VencimentoDoConvenioResponse(convenio, pedido.Dia));
     }
 
     private static async Task<Ok<List<TabelaDeValorResponse>>> Listar(
@@ -55,7 +77,7 @@ public static class ValoresEndpoints
             return Respostas.NaoEncontrado("Valor não encontrado.");
         var doTipo = await DoTipo(db, regra.Modalidade, regra.Tipo).Take(2).ToListAsync(ct);
         if (doTipo.Count < 2 || doTipo[0].Id != id)
-            return TypedResults.Problem("Só o reajuste mais recente pode ser desfeito.", statusCode: StatusCodes.Status409Conflict);
+            return Respostas.Conflito("Só o reajuste mais recente pode ser desfeito.");
         db.Regras.Remove(regra);
         await db.SaveChangesAsync(ct);
         return TypedResults.NoContent();

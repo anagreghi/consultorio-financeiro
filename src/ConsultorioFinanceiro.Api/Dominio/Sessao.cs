@@ -25,6 +25,9 @@ public sealed class Sessao
     public long DescontoCentavos { get; private set; }
     public long LiquidoCentavos { get; private set; }
 
+    /// <summary>O que há a receber por esta sessão. Null quando ela não gera valor.</summary>
+    public Cobranca? Cobranca { get; set; }
+
     /// <summary>Define a situação e o valor cheio, e recalcula o que depende deles.</summary>
     public void Definir(SituacaoDaSessao situacao, long valor, long percentual)
     {

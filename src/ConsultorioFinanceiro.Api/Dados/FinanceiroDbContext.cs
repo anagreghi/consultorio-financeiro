@@ -9,6 +9,11 @@ public sealed class FinanceiroDbContext(DbContextOptions<FinanceiroDbContext> op
     public DbSet<Usuaria> Usuarias => Set<Usuaria>();
     public DbSet<Paciente> Pacientes => Set<Paciente>();
     public DbSet<Sessao> Sessoes => Set<Sessao>();
+    public DbSet<Cobranca> Cobrancas => Set<Cobranca>();
+    public DbSet<Avaliacao> Avaliacoes => Set<Avaliacao>();
+    public DbSet<Recebimento> Recebimentos => Set<Recebimento>();
+    public DbSet<Alocacao> Alocacoes => Set<Alocacao>();
+    public DbSet<VencimentoDeConvenio> VencimentosDeConvenio => Set<VencimentoDeConvenio>();
     public DbSet<RegraDeValor> Regras => Set<RegraDeValor>();
 
     protected override void ConfigureConventions(ModelConfigurationBuilder convencoes)
@@ -49,6 +54,47 @@ public sealed class FinanceiroDbContext(DbContextOptions<FinanceiroDbContext> op
             e.HasIndex(s => s.Data);
             e.HasIndex(s => new { s.PacienteId, s.Data });
         });
+
+        model.Entity<Cobranca>(e =>
+        {
+            e.ToTable(t =>
+            {
+                t.HasCheckConstraint("CK_Cobrancas_Origem", "(SessaoId IS NULL) <> (AvaliacaoId IS NULL)");
+                t.HasCheckConstraint("CK_Cobrancas_Valor", "ValorCentavos > 0");
+            });
+            e.Ignore(c => c.Recebido);
+            e.HasOne(c => c.Paciente).WithMany().HasForeignKey(c => c.PacienteId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne(c => c.Sessao).WithOne(s => s.Cobranca).HasForeignKey<Cobranca>(c => c.SessaoId).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne(c => c.Avaliacao).WithMany(a => a.Parcelas).HasForeignKey(c => c.AvaliacaoId).OnDelete(DeleteBehavior.Cascade);
+            e.HasIndex(c => c.Competencia);
+            e.HasIndex(c => c.Vencimento);
+            e.HasIndex(c => new { c.PacienteId, c.Vencimento });
+        });
+
+        model.Entity<Avaliacao>(e =>
+            e.HasOne(a => a.Paciente).WithMany().HasForeignKey(a => a.PacienteId).OnDelete(DeleteBehavior.Restrict));
+
+        model.Entity<Recebimento>(e =>
+        {
+            e.ToTable(t =>
+            {
+                t.HasCheckConstraint("CK_Recebimentos_Pagador", "(PacienteId IS NULL) <> (Convenio IS NULL)");
+                t.HasCheckConstraint("CK_Recebimentos_Valor", "ValorCentavos > 0");
+            });
+            e.HasOne(r => r.Paciente).WithMany().HasForeignKey(r => r.PacienteId).OnDelete(DeleteBehavior.Restrict);
+            e.HasIndex(r => r.Data);
+        });
+
+        model.Entity<Alocacao>(e =>
+        {
+            e.ToTable(t => t.HasCheckConstraint("CK_Alocacoes_Valor", "ValorCentavos > 0"));
+            e.HasOne(a => a.Recebimento).WithMany(r => r.Alocacoes).HasForeignKey(a => a.RecebimentoId).OnDelete(DeleteBehavior.Cascade);
+            // o próprio banco impede apagar uma cobrança com pagamento
+            e.HasOne(a => a.Cobranca).WithMany(c => c.Alocacoes).HasForeignKey(a => a.CobrancaId).OnDelete(DeleteBehavior.Restrict);
+            e.HasIndex(a => new { a.RecebimentoId, a.CobrancaId }).IsUnique();
+        });
+
+        model.Entity<VencimentoDeConvenio>().HasKey(v => v.Convenio);
 
         model.Entity<RegraDeValor>(e =>
         {

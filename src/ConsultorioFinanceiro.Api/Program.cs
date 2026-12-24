@@ -121,6 +121,9 @@ app.MapAcesso();
 app.MapPacientes();
 app.MapValores();
 app.MapSessoes();
+app.MapCobrancas();
+app.MapRecebimentos();
+app.MapAvaliacoes();
 app.MapFallback("/api/{**rota}", () => TypedResults.Problem("Rota não encontrada.", statusCode: StatusCodes.Status404NotFound));
 
 // o site: arquivos públicos, sem dados, porque a tela de entrada depende deles

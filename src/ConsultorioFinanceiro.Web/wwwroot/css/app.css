@@ -79,7 +79,7 @@ h1:focus { outline: none; }
 
 /* ---------- lista de pacientes ---------- */
 .lista { list-style: none; display: grid; gap: 0.6rem; }
-.lista a {
+.lista a:not(.btn) {
     display: grid; gap: 0.35rem; padding: 0.9rem 1.1rem; background: var(--branco); color: var(--texto);
     border: 1px solid var(--borda); border-radius: 12px; text-decoration: none;
 }
@@ -135,9 +135,36 @@ h1:focus { outline: none; }
 .resumo dt { color: var(--suave); font-size: 0.88rem; }
 .resumo dd { font-weight: 700; white-space: nowrap; }
 
+/* ---------- recebimentos ---------- */
+.nowrap { white-space: nowrap; }
+.atrasado { color: var(--erro); }
+.estado {
+    padding: 0.1rem 0.6rem; border: 1.5px solid var(--borda-campo); border-radius: 6px; font-size: 0.88rem; font-weight: 600;
+    white-space: nowrap;
+}
+.estado-atraso { color: var(--erro); border-color: currentColor; background: #fbeee7; }
+.estado-paga { color: var(--verde-escuro); border-color: var(--verde); background: var(--verde-claro); }
+.abas { display: flex; gap: 0.5rem; border-bottom: 1px solid var(--borda); }
+.abas a { padding: 0.65rem 1rem; color: var(--suave); text-decoration: none; font-weight: 600; border-bottom: 3px solid transparent; }
+.abas a.active { color: var(--verde-escuro); border-color: var(--verde); }
+.valor strong { color: var(--texto); }
+.valor small { display: block; }
+.pagaveis, .parcelas { list-style: none; }
+.pagaveis li { padding: 0.5rem 0; border-top: 1px solid var(--borda); display: grid; gap: 0.5rem; }
+.pagaveis .marcar { cursor: pointer; font-weight: 400; }
+.pagaveis .marcar > span:not(.estado) { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.pagaveis strong, .pagaveis small { display: block; }
+.pagaveis small { color: var(--suave); }
+.marcar input { flex: none; }
+.pagaveis .aplicado { padding-left: 2.1rem; }
+.parcelas li { display: grid; grid-template-columns: minmax(0, 1fr) 11rem; gap: 0.25rem 0.75rem; padding: 0.5rem 0 0.9rem; border-top: 1px solid var(--borda); }
+.parcelas li > * { min-width: 0; }
+.parcelas .cabecalho { grid-column: 1 / -1; min-height: 44px; }
+
 /* ---------- valores ---------- */
 .numeros { display: grid; gap: 0.3rem; font-variant-numeric: tabular-nums; }
 .numeros div { display: flex; justify-content: space-between; gap: 1rem; }
+.numeros dd { white-space: nowrap; }
 .numeros .total { border-top: 1px solid var(--borda); padding-top: 0.4rem; font-weight: 700; font-size: 1.15rem; }
 summary { cursor: pointer; font-weight: 600; color: var(--verde); min-height: 44px; align-content: center; }
 .historico { list-style: none; }
@@ -159,7 +186,7 @@ summary { cursor: pointer; font-weight: 600; color: var(--verde); min-height: 44
 }
 .menu a {
     flex: 1; min-width: 0; display: grid; justify-items: center; gap: 0.15rem; padding: 0.55rem 0.1rem;
-    color: var(--suave); text-decoration: none; font-size: 0.82rem; font-weight: 500;
+    color: var(--suave); text-decoration: none; font-size: 0.76rem; font-weight: 500;
 }
 .menu a:focus-visible { outline-offset: -3px; }
 .menu svg { width: 1.5rem; height: 1.5rem; }
@@ -182,9 +209,13 @@ summary { cursor: pointer; font-weight: 600; color: var(--verde); min-height: 44
     .campos { grid-template-columns: 1fr 1fr; }
     .filtros { grid-template-columns: 2fr 1.3fr 1fr; }
     .filtros .largo { grid-column: auto; }
-    .lista a { grid-template-columns: 1fr 1.4fr 10rem; align-items: center; }
+    .lista a:not(.btn) { grid-template-columns: 1fr 1.4fr 10rem; align-items: center; }
     .lista .valor { text-align: right; }
     .sessao { grid-template-columns: 6rem 1.2fr 1.6fr 13rem 8rem; align-items: center; }
+    .cobranca { grid-template-columns: 9rem 1.1fr 1.6fr 8rem 7rem; }
+    .recebimento { grid-template-columns: 6rem 1.2fr 1.6fr 8rem; }
+    .pagaveis li { grid-template-columns: 1fr 12rem; align-items: center; }
+    .pagaveis .aplicado { padding: 0; }
     .so-computador { display: block; }
     .filtros-iguais { grid-template-columns: repeat(4, 1fr); }
     .mes { justify-content: start; }

@@ -1,0 +1,128 @@
+@inject Calendario Calendario
+
+<EditForm Model="Campos" OnValidSubmit="Salvar" class="formulario" novalidate>
+    <section class="cartao">
+        <h2>Valor e entrada</h2>
+        <div class="campos">
+            <label>
+                Valor contratado
+                <CampoDecimal @bind-Value="Campos.ValorCentavos" placeholder="0,00" />
+                <ValidationMessage For="() => Campos.ValorCentavos" />
+            </label>
+            <label class="marcar">
+                <input type="checkbox" checked="@(Campos.Entrada is not null)" disabled="@Paga(Campos.Entrada)" @onchange="MudarEntrada" />
+                Tem entrada
+            </label>
+            @if (Campos.Entrada is { } entrada)
+            {
+                <label>
+                    Valor da entrada
+                    <CampoDecimal @bind-Value="entrada.ValorCentavos" placeholder="0,00" disabled="@Paga(entrada)" />
+                    <ValidationMessage For="() => entrada.ValorCentavos" />
+                </label>
+                <label>
+                    Vencimento da entrada
+                    <InputDate @bind-Value="entrada.Vencimento" ParsingErrorMessage="Informe uma data válida." />
+                    <ValidationMessage For="() => entrada.Vencimento" />
+                </label>
+            }
+        </div>
+    </section>
+    <section class="cartao">
+        <h2>Parcelas</h2>
+        <div class="campos">
+            <label>
+                Dividir o restante em
+                <select @bind="quantas">
+                    @for (var i = 1; i <= 12; i++)
+                    {
+                        <option value="@i">@(i == 1 ? "1 parcela" : $"{i} parcelas")</option>
+                    }
+                </select>
+            </label>
+            <label>
+                Primeiro vencimento
+                <input type="date" @bind="primeiroVencimento" />
+            </label>
+        </div>
+        <div class="acoes"><button type="button" class="btn btn-sec" disabled="@(ADividir < quantas)" @onclick="Gerar">Gerar parcelas</button></div>
+        @if (Campos.Parcelas.Count > 0)
+        {
+            <p class="dica">Confira e ajuste cada valor e vencimento, se precisar.</p>
+            <ol class="parcelas">
+                @foreach (var p in Campos.Parcelas)
+                {
+                    var numero = Campos.Parcelas.IndexOf(p) + 1;
+                    <li @key="p">
+                        <div class="cabecalho">
+                            <strong>Parcela @numero</strong>
+                            @if (Paga(p))
+                            {
+                                <span class="estado estado-paga">Com pagamento</span>
+                            }
+                            else
+                            {
+                                <button type="button" class="btn-texto" @onclick="() => Campos.Parcelas.Remove(p)">Retirar</button>
+                            }
+                        </div>
+                        <label>
+                            Valor
+                            <CampoDecimal @bind-Value="p.ValorCentavos" disabled="@Paga(p)" />
+                            <ValidationMessage For="() => p.ValorCentavos" />
+                        </label>
+                        <label>
+                            Vencimento
+                            <InputDate @bind-Value="p.Vencimento" ParsingErrorMessage="Informe uma data válida." />
+                            <ValidationMessage For="() => p.Vencimento" />
+                        </label>
+                    </li>
+                }
+            </ol>
+        }
+        <div class="acoes"><button type="button" class="btn btn-sec" disabled="@(Campos.Parcelas.Count >= AvaliacaoRequest.MaximoDeParcelas)" @onclick="() => Campos.Parcelas.Add(new())">Adicionar parcela</button></div>
+        @if (Campos.ValorCentavos is > 0 && Diferenca != 0)
+        {
+            <p class="aviso aviso-atencao" role="status">@(Diferenca > 0 ? $"Faltam {Formatos.Moeda(Diferenca)} para fechar o valor contratado." : $"Entrada e parcelas passam {Formatos.Moeda(-Diferenca)} do valor contratado.")</p>
+        }
+        @if (Erro is not null)
+        {
+            <p class="mensagem-erro" role="alert">@Erro</p>
+        }
+        <div class="acoes">
+            <button type="submit" class="btn" disabled="@(Ocupado || Diferenca != 0 || Campos.ValorCentavos is null)">@(Ocupado ? "Salvando…" : "Salvar")</button>
+            <button type="button" class="btn btn-sec" disabled="@Ocupado" @onclick="Cancelar">Cancelar</button>
+        </div>
+    </section>
+</EditForm>
+
+@code {
+    [Parameter, EditorRequired] public AvaliacaoRequest Campos { get; set; } = null!;
+
+    /// <summary>Parcelas com algum pagamento: o valor não muda e elas não saem.</summary>
+    [Parameter, EditorRequired] public IReadOnlySet<int> Pagas { get; set; } = null!;
+
+    [Parameter] public EventCallback Salvar { get; set; }
+    [Parameter] public EventCallback Cancelar { get; set; }
+    [Parameter] public bool Ocupado { get; set; }
+    [Parameter] public string? Erro { get; set; }
+
+    private int quantas = 3;
+    private DateOnly primeiroVencimento;
+
+    private long Diferenca => (Campos.ValorCentavos ?? 0) - Campos.Todas().Sum(p => p.ValorCentavos ?? 0);
+    private long ADividir => (Campos.ValorCentavos ?? 0) - (Campos.Entrada?.ValorCentavos ?? 0) - Campos.Parcelas.Where(Paga).Sum(p => p.ValorCentavos ?? 0);
+
+    protected override void OnInitialized()
+    {
+        primeiroVencimento = Calendario.Hoje.AddMonths(1);
+        if (Campos.Entrada is { } entrada)
+            entrada.Vencimento ??= Calendario.Hoje;
+    }
+
+    private bool Paga(ParcelaRequest? parcela) => parcela?.Id is { } id && Pagas.Contains(id);
+
+    private void MudarEntrada(ChangeEventArgs e) => Campos.Entrada = (bool)e.Value! ? new() { Vencimento = Calendario.Hoje } : null;
+
+    private void Gerar() =>
+        Campos.Parcelas = [.. Campos.Parcelas.Where(Paga), .. Rateio.Parcelar(ADividir, quantas, primeiroVencimento)];
+}

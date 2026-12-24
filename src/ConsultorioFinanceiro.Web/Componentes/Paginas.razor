@@ -1,0 +1,14 @@
+@if (Total > 1)
+{
+    <nav class="paginas" aria-label="Páginas">
+        <button type="button" class="btn btn-sec" disabled="@(Atual <= 1)" @onclick="() => IrPara.InvokeAsync(Atual - 1)">Anterior</button>
+        <span>Página @Atual de @Total</span>
+        <button type="button" class="btn btn-sec" disabled="@(Atual >= Total)" @onclick="() => IrPara.InvokeAsync(Atual + 1)">Próxima</button>
+    </nav>
+}
+
+@code {
+    [Parameter, EditorRequired] public int Atual { get; set; }
+    [Parameter, EditorRequired] public int Total { get; set; }
+    [Parameter] public EventCallback<int> IrPara { get; set; }
+}

@@ -1,0 +1,282 @@
+@page "/recebimentos/novo"
+@inherits TelaComApi
+@inject Calendario Calendario
+
+<PageTitle>Registrar recebimento · Consultório Financeiro</PageTitle>
+
+<p><a href="recebimentos">← Recebimentos</a></p>
+<h1>Registrar recebimento</h1>
+
+@if (aviso is not null)
+{
+    <p class="aviso" role="status">
+        @aviso
+        @if (registrado is not null)
+        {
+            <a href="recebimentos/@registrado.Id">Ver recebimento</a>
+        }
+    </p>
+}
+@if (Erro is not null)
+{
+    <p class="mensagem-erro" role="alert">@Erro</p>
+}
+
+@if (nome is null)
+{
+    <section class="cartao">
+        <h2>Depósito de convênio</h2>
+        <div class="acoes">
+            @foreach (var m in Enum.GetValues<Modalidade>().Where(m => m.EhConvenio()))
+            {
+                <button type="button" class="btn btn-sec" disabled="@Ocupado" @onclick="() => AbrirAsync(null, m)">@Formatos.Nome(m)</button>
+            }
+        </div>
+    </section>
+    <BuscaDePaciente Rotulo="Ou qual paciente pagou?" Escolhido="p => AbrirAsync(p.Id, null)" />
+}
+else
+{
+    <div class="cabecalho">
+        <h2>@nome</h2>
+        <button type="button" class="btn btn-sec" disabled="@Ocupado" @onclick="Fechar">Trocar</button>
+    </div>
+    <EditForm @key="usarCredito" Model="campos" OnValidSubmit="SalvarAsync" class="formulario" novalidate>
+        @if (!usarCredito)
+        {
+            <DataAnnotationsValidator />
+        }
+        @if (credito > 0)
+        {
+            <section class="cartao">
+                <p>Há <strong>@Formatos.Moeda(credito)</strong> de crédito, de pagamentos anteriores.</p>
+                <div class="acoes">
+                    <button type="button" class="btn btn-sec" disabled="@Ocupado" @onclick="AlternarCredito">@(usarCredito ? "Registrar um pagamento novo" : "Usar o crédito")</button>
+                </div>
+            </section>
+        }
+        <section class="cartao">
+            <h2>O que está sendo pago?</h2>
+            @if (linhas.Count == 0)
+            {
+                <p class="dica">Não há cobranças em aberto. @(usarCredito ? null : "O pagamento vai ficar como crédito para as próximas.")</p>
+            }
+            else
+            {
+                @if (linhas.Count > 1)
+                {
+                    <div class="linha">
+                        @if (Meses.Count > 1)
+                        {
+                            <label>
+                                Mês do atendimento
+                                <select value="@(mes?.ToString("yyyy-MM-dd"))" @onchange="FiltrarMes">
+                                    <option value="">Todos</option>
+                                    @foreach (var m in Meses)
+                                    {
+                                        <option value="@m.ToString("yyyy-MM-dd")">@Formatos.Mes(m)</option>
+                                    }
+                                </select>
+                            </label>
+                        }
+                        @if (Visiveis.Count() > 1)
+                        {
+                            <button type="button" class="btn btn-sec" @onclick="MarcarTodas">@(Visiveis.All(l => l.Marcada) ? "Desmarcar todas" : "Marcar todas")</button>
+                        }
+                    </div>
+                }
+                @if (total > linhas.Count)
+                {
+                    <p class="aviso">Aparecem as @linhas.Count cobranças mais antigas, de @total.</p>
+                }
+                <ul class="pagaveis">
+                    @foreach (var l in Visiveis)
+                    {
+                        <li @key="l.Cobranca.Id">
+                            <label class="marcar">
+                                <input type="checkbox" checked="@l.Marcada" @onchange="e => Marcar(l, (bool)e.Value!)" />
+                                <span>
+                                    @if (convenio is not null)
+                                    {
+                                        <strong>@l.Cobranca.Paciente</strong>
+                                    }
+                                    @Formatos.Origem(l.Cobranca)
+                                    <small>@Formatos.Moeda(l.Cobranca.SaldoCentavos)@(l.Cobranca.RecebidoCentavos > 0 ? " restantes" : null), vence @Formatos.Data(l.Cobranca.Vencimento)</small>
+                                </span>
+                                @if (l.Cobranca.Situacao == SituacaoDaCobranca.EmAtraso)
+                                {
+                                    <Estado Situacao="l.Cobranca.Situacao" />
+                                }
+                            </label>
+                            @if (l.Marcada)
+                            {
+                                <label class="aplicado">
+                                    Valor pago
+                                    <CampoDecimal @bind-Value="l.Valor" @bind-Value:after="AplicadoMudou" aria-label="@($"Valor pago de {l.Cobranca.Paciente}, {Formatos.Origem(l.Cobranca)}")" />
+                                    <ValidationMessage For="() => l.Valor" />
+                                </label>
+                            }
+                        </li>
+                    }
+                </ul>
+            }
+        </section>
+        <section class="cartao">
+            @if (!usarCredito)
+            {
+                <div class="campos">
+                    <label>
+                        Valor recebido
+                        <CampoDecimal @bind-Value="campos.ValorCentavos" @bind-Value:after="ValorMudou" placeholder="0,00" />
+                        <ValidationMessage For="() => campos.ValorCentavos" />
+                    </label>
+                    <label>
+                        Data do recebimento
+                        <InputDate @bind-Value="campos.Data" max="@Calendario.Hoje.ToString("yyyy-MM-dd")" ParsingErrorMessage="Informe uma data válida." />
+                        <ValidationMessage For="() => campos.Data" />
+                    </label>
+                    <label>
+                        Forma (opcional)
+                        <InputSelect @bind-Value="campos.Forma">
+                            <option value="">Não informada</option>
+                            @foreach (var f in Enum.GetValues<FormaDePagamento>())
+                            {
+                                <option value="@f">@Formatos.Nome(f)</option>
+                            }
+                        </InputSelect>
+                    </label>
+                </div>
+            }
+            <dl class="numeros" aria-label="Conferência" aria-live="polite">
+                <div><dt>@(usarCredito ? "Crédito disponível" : "Valor recebido")</dt><dd>@Formatos.Moeda(Disponivel)</dd></div>
+                <div><dt>Aplicado em @Formatos.Cobrancas(linhas.Count(l => l.Valor > 0))</dt><dd>@Formatos.Moeda(Aplicado)</dd></div>
+                <div class="total"><dt>@(Sobra < 0 ? "Aplicado a mais" : "Fica como crédito")</dt><dd>@Formatos.Moeda(Math.Abs(Sobra))</dd></div>
+            </dl>
+            @if (Sobra < 0)
+            {
+                <p class="mensagem-erro" role="alert">O valor aplicado passa do @(usarCredito ? "crédito" : "recebido"). Diminua o valor de uma cobrança.</p>
+            }
+            <div class="acoes">
+                <button type="submit" class="btn" disabled="@(Ocupado || Sobra < 0 || usarCredito && Aplicado == 0)">@(Ocupado ? "Salvando…" : "Salvar")</button>
+            </div>
+        </section>
+    </EditForm>
+}
+
+@code {
+    /// <summary>Chegando pelo botão Receber de uma cobrança, ela já vem marcada.</summary>
+    [SupplyParameterFromQuery] public int? Cobranca { get; set; }
+    [SupplyParameterFromQuery] public int? Paciente { get; set; }
+    [SupplyParameterFromQuery] public string? Convenio { get; set; }
+
+    private sealed class Linha(CobrancaResponse cobranca)
+    {
+        public CobrancaResponse Cobranca { get; } = cobranca;
+        public bool Marcada { get; set; }
+        public long? Valor { get; set; }
+    }
+
+    private RecebimentoRequest campos = new();
+    private RecebimentoResponse? registrado;
+    private List<Linha> linhas = [];
+    private Modalidade? convenio;
+    private DateOnly? mes, ultimaData;
+    private long credito;
+    private int total;
+    private bool usarCredito, valorDigitado;
+    private string? nome, aviso;
+
+    private List<DateOnly> Meses => [.. linhas.Select(l => l.Cobranca.Competencia).Distinct().Order()];
+    private IEnumerable<Linha> Visiveis => linhas.Where(l => mes is null || l.Cobranca.Competencia == mes);
+    private long Aplicado => linhas.Sum(l => l.Valor ?? 0);
+    private long Disponivel => usarCredito ? credito : campos.ValorCentavos ?? 0;
+    private long Sobra => Disponivel - Aplicado;
+
+    protected override Task OnInitializedAsync() =>
+        Enum.TryParse<Modalidade>(Convenio, out var m) && m.EhConvenio() ? AbrirAsync(null, m, Cobranca)
+        : Paciente is { } id ? AbrirAsync(id, null, Cobranca)
+        : Task.CompletedTask;
+
+    private Task AbrirAsync(int? pacienteId, Modalidade? doConvenio, int? marcada = null) => ExecutarAsync(async () =>
+    {
+        var paciente = pacienteId is null ? null : await Api.LerAsync<PacienteResponse>($"api/pacientes/{pacienteId}");
+        var abertas = await Api.GravarAsync<CobrancasAbertasResponse>("api/cobrancas/abertas",
+            new PagadorRequest { PacienteId = pacienteId, Convenio = doConvenio });
+        campos = new() { PacienteId = pacienteId, Convenio = doConvenio, Data = ultimaData ?? Calendario.Hoje, Forma = paciente?.Forma };
+        linhas = [.. abertas.Cobrancas.Select(c => new Linha(c))];
+        (credito, total, convenio, mes) = (abertas.CreditoCentavos, abertas.Total, doConvenio, null);
+        (usarCredito, valorDigitado, aviso, registrado) = (false, false, null, null);
+        nome = paciente?.Nome ?? Formatos.Nome(doConvenio!.Value);
+        if (linhas.Find(l => l.Cobranca.Id == marcada) is { } linha)
+            Marcar(linha, true);
+    });
+
+    private void Fechar() => (nome, Erro) = (null, null);
+
+    private void Marcar(Linha linha, bool marcada)
+    {
+        linha.Marcada = marcada;
+        // com o valor já definido, a cobrança recebe o que ainda não foi aplicado; sem ele, o valor acompanha as marcadas
+        linha.Valor = !marcada ? null
+            : usarCredito || valorDigitado ? Math.Clamp(Sobra, 0, linha.Cobranca.SaldoCentavos)
+            : linha.Cobranca.SaldoCentavos;
+        AplicadoMudou();
+    }
+
+    private void MarcarTodas()
+    {
+        var marcar = !Visiveis.All(l => l.Marcada);
+        foreach (var linha in Visiveis.Where(l => l.Marcada != marcar).ToList())
+            Marcar(linha, marcar);
+    }
+
+    private void AplicadoMudou()
+    {
+        if (!usarCredito && !valorDigitado)
+            campos.ValorCentavos = Aplicado > 0 ? Aplicado : null;
+    }
+
+    private void ValorMudou()
+    {
+        valorDigitado = campos.ValorCentavos is not null;
+        if (!valorDigitado)
+            return;
+        var marcadas = linhas.FindAll(l => l.Marcada);
+        var partes = Rateio.Distribuir(campos.ValorCentavos!.Value, marcadas.Select(l => l.Cobranca.SaldoCentavos));
+        foreach (var (linha, parte) in marcadas.Zip(partes))
+            linha.Valor = parte;
+    }
+
+    private void FiltrarMes(ChangeEventArgs e)
+    {
+        mes = DateOnly.TryParse(e.Value?.ToString(), out var escolhido) ? escolhido : null;
+        foreach (var linha in linhas.Except(Visiveis).Where(l => l.Marcada).ToList()) // nada fica marcado sem aparecer
+            Marcar(linha, false);
+    }
+
+    private void AlternarCredito()
+    {
+        (usarCredito, valorDigitado, campos.ValorCentavos) = (!usarCredito, false, null);
+        foreach (var linha in linhas)
+            (linha.Marcada, linha.Valor) = (false, null);
+    }
+
+    private Task SalvarAsync() => ExecutarAsync(async () =>
+    {
+        campos.Alocacoes = [.. linhas.Where(l => l.Valor > 0).Select(l => new AlocacaoRequest { CobrancaId = l.Cobranca.Id, ValorCentavos = l.Valor!.Value })];
+        if (usarCredito)
+        {
+            await Api.GravarAsync<object?>("api/recebimentos/usar-credito",
+                new UsarCreditoRequest { PacienteId = campos.PacienteId, Convenio = campos.Convenio, Alocacoes = campos.Alocacoes });
+            (registrado, aviso) = (null, $"Crédito aplicado: {nome}, {Formatos.Moeda(Aplicado)}.");
+        }
+        else
+        {
+            registrado = await Api.GravarAsync<RecebimentoResponse>("api/recebimentos", campos);
+            ultimaData = registrado.Data;
+            aviso = $"Recebimento registrado: {nome}, {Formatos.Moeda(registrado.ValorCentavos)}"
+                + (registrado.CreditoCentavos > 0 ? $", com {Formatos.Moeda(registrado.CreditoCentavos)} de crédito." : ".");
+        }
+        nome = null;
+    });
+}

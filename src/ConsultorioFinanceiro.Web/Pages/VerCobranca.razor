@@ -1,0 +1,117 @@
+@page "/recebimentos/cobranca/{Id:int}"
+@inherits TelaComApi
+
+<PageTitle>Cobrança · Consultório Financeiro</PageTitle>
+
+<p><a href="recebimentos">← Recebimentos</a></p>
+<h1>Cobrança</h1>
+
+@if (Erro is not null)
+{
+    <p class="mensagem-erro" role="alert">@Erro</p>
+}
+@if (detalhe is null)
+{
+    @if (Erro is null)
+    {
+        <p class="dica" role="status">Carregando…</p>
+    }
+}
+else
+{
+    var c = detalhe.Cobranca;
+    <section class="cartao">
+        <h2>@c.Paciente</h2>
+        <div class="linha">
+            <Etiqueta Modalidade="c.Modalidade" />
+            <Estado Situacao="c.Situacao" />
+            @if (c.SessaoId is not null)
+            {
+                <a href="sessoes/@c.SessaoId">@Formatos.Origem(c)</a>
+            }
+            else
+            {
+                <a href="pacientes/@c.PacienteId/avaliacao">@Formatos.Origem(c)</a>
+            }
+        </div>
+        <dl class="numeros">
+            <div><dt>Mês de competência</dt><dd>@Formatos.Mes(c.Competencia)</dd></div>
+            <div><dt>Vencimento</dt><dd>@Formatos.Data(c.Vencimento)</dd></div>
+            <div><dt>Valor</dt><dd>@Formatos.Moeda(c.ValorCentavos)</dd></div>
+            <div><dt>Recebido</dt><dd>@Formatos.Moeda(c.RecebidoCentavos)</dd></div>
+            <div class="total"><dt>Falta receber</dt><dd>@Formatos.Moeda(c.SaldoCentavos)</dd></div>
+        </dl>
+        @if (c.SaldoCentavos > 0)
+        {
+            <a class="btn" href="@Formatos.EnderecoParaReceber(c)">Receber</a>
+        }
+    </section>
+
+    @if (detalhe.Pagamentos.Count > 0)
+    {
+        <section class="cartao">
+            <h2>Pagamentos</h2>
+            <ul class="historico">
+                @foreach (var p in detalhe.Pagamentos)
+                {
+                    <li @key="p.RecebimentoId">
+                        <span>@Formatos.Data(p.Data): @Formatos.Moeda(p.ValorCentavos)</span>
+                        <a href="recebimentos/@p.RecebimentoId">Ver ou desfazer</a>
+                    </li>
+                }
+            </ul>
+        </section>
+    }
+
+    @if (c.SaldoCentavos > 0)
+    {
+        <EditForm Model="campos" OnValidSubmit="SalvarAsync" class="formulario">
+            <DataAnnotationsValidator />
+            <section class="cartao">
+                <h2>Mudar o vencimento</h2>
+                <label>
+                    Novo vencimento
+                    <InputDate @bind-Value="campos.Vencimento" ParsingErrorMessage="Informe uma data válida." />
+                    <ValidationMessage For="() => campos.Vencimento" />
+                </label>
+                @if (c.AvaliacaoId is not null)
+                {
+                    <p class="dica">A parcela passa a contar no mês do novo vencimento.</p>
+                }
+                @if (aviso is not null)
+                {
+                    <p class="aviso" role="status">@aviso</p>
+                }
+                <div class="acoes"><button type="submit" class="btn btn-sec" disabled="@Ocupado">Salvar vencimento</button></div>
+            </section>
+        </EditForm>
+    }
+}
+
+@code {
+    [Parameter] public int Id { get; set; }
+
+    private CobrancaDetalheResponse? detalhe;
+    private VencimentoRequest campos = new();
+    private string? aviso;
+
+    protected override Task OnParametersSetAsync()
+    {
+        (detalhe, aviso) = (null, null);
+        return ExecutarAsync(CarregarAsync);
+    }
+
+    private async Task CarregarAsync()
+    {
+        detalhe = await Api.LerAsync<CobrancaDetalheResponse>($"api/cobrancas/{Id}");
+        campos = new() { Vencimento = detalhe.Cobranca.Vencimento };
+    }
+
+    private Task SalvarAsync() => ExecutarAsync(async () =>
+    {
+        aviso = null;
+        await Api.AlterarAsync<object?>($"api/cobrancas/{Id}/vencimento", campos);
+        await CarregarAsync();
+        aviso = "Vencimento alterado.";
+    });
+}

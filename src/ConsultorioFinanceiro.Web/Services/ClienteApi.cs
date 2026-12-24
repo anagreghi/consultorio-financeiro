@@ -20,6 +20,9 @@ public sealed class ClienteApi(HttpClient http)
 
     public Task<T> GravarAsync<T>(string rota, object? corpo = null) => EnviarAsync<T>(HttpMethod.Post, rota, corpo);
 
+    /// <summary>Quando a API responde só "criado", sem corpo.</summary>
+    public Task CriarAsync(string rota, object corpo) => EnviarAsync<object?>(HttpMethod.Post, rota, corpo);
+
     public Task<T> AlterarAsync<T>(string rota, object corpo) => EnviarAsync<T>(HttpMethod.Put, rota, corpo);
 
     public Task ApagarAsync(string rota) => EnviarAsync<object?>(HttpMethod.Delete, rota, null);
@@ -39,7 +42,7 @@ public sealed class ClienteApi(HttpClient http)
                 pedido.Content = JsonContent.Create(corpo, corpo.GetType());
 
             using var resposta = await http.SendAsync(pedido);
-            if (resposta.StatusCode == HttpStatusCode.NoContent)
+            if (resposta.StatusCode == HttpStatusCode.NoContent || resposta is { IsSuccessStatusCode: true, Content.Headers.ContentLength: 0 })
                 return default!;
             if (resposta.IsSuccessStatusCode)
                 return (await resposta.Content.ReadFromJsonAsync<T>())!;

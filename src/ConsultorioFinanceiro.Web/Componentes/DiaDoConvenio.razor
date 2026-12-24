@@ -1,0 +1,40 @@
+@inherits TelaComApi
+
+<section class="cartao" aria-label="Vencimento, @Formatos.Nome(Convenio)">
+    <h3>Vencimento</h3>
+    <EditForm Model="campos" OnValidSubmit="SalvarAsync" class="formulario">
+        <DataAnnotationsValidator />
+        <label>
+            Dia do mês seguinte em que costuma pagar
+            <InputNumber @bind-Value="campos.Dia" min="1" max="31" inputmode="numeric" placeholder="Último dia" ParsingErrorMessage="O dia de vencimento vai de 1 a 31." />
+            <ValidationMessage For="() => campos.Dia" />
+        </label>
+        <p class="dica">Vazio vale o último dia. A mudança vale para as próximas sessões.</p>
+        @if (Erro is not null)
+        {
+            <p class="mensagem-erro" role="alert">@Erro</p>
+        }
+        @if (salvo)
+        {
+            <p class="aviso" role="status">Vencimento salvo.</p>
+        }
+        <div class="acoes"><button type="submit" class="btn btn-sec" disabled="@Ocupado">Salvar vencimento</button></div>
+    </EditForm>
+</section>
+
+@code {
+    [Parameter, EditorRequired] public Modalidade Convenio { get; set; }
+    [Parameter] public int? Dia { get; set; }
+
+    private readonly DiaDeVencimentoRequest campos = new();
+    private bool salvo;
+
+    protected override void OnInitialized() => campos.Dia = Dia;
+
+    private Task SalvarAsync() => ExecutarAsync(async () =>
+    {
+        salvo = false;
+        await Api.AlterarAsync<VencimentoDoConvenioResponse>($"api/valores/vencimentos/{Convenio}", campos);
+        salvo = true;
+    });
+}

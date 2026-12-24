@@ -46,10 +46,11 @@ public sealed class SessaoRequest
 }
 
 /// <param name="ValorCentavos">Valor cheio no momento do registro, mesmo que a situação não gere cobrança.</param>
+/// <param name="RecebidoCentavos">Com algum valor, a sessão só muda depois de desfazer o pagamento.</param>
 public sealed record SessaoResponse(
     int Id, int PacienteId, string Paciente, DateOnly Data, Modalidade Modalidade, TipoDeAtendimento? Tipo,
     SituacaoDaSessao Situacao, SituacaoDaGuia? Guia, long ValorCentavos, long Percentual,
-    long BrutoCentavos, long DescontoCentavos, long LiquidoCentavos);
+    long BrutoCentavos, long DescontoCentavos, long LiquidoCentavos, int? CobrancaId, long RecebidoCentavos);
 
 public sealed record GuiaRequest([property: EnumDataType(typeof(SituacaoDaGuia))] SituacaoDaGuia Guia);
 

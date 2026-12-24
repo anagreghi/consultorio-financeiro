@@ -18,11 +18,7 @@
     </p>
 }
 
-<div class="mes" role="group" aria-label="Mês">
-    <button type="button" class="btn btn-sec" aria-label="Mês anterior" disabled="@(filtro.Mes is null)" @onclick="() => MudarMesAsync(-1)">‹</button>
-    <strong aria-live="polite">@(filtro.Mes is { } mes ? Formatos.Mes(mes) : "Todos os meses")</strong>
-    <button type="button" class="btn btn-sec" aria-label="Próximo mês" disabled="@(filtro.Mes is null)" @onclick="() => MudarMesAsync(1)">›</button>
-</div>
+<SeletorDeMes Mes="filtro.Mes" MesChanged="MudarMesAsync" />
 
 <div class="filtros filtros-iguais">
     <label>
@@ -134,14 +130,7 @@ else
                 </li>
             }
         </ul>
-        @if (busca.Pagina.TotalDePaginas > 1)
-        {
-            <nav class="paginas" aria-label="Páginas">
-                <button type="button" class="btn btn-sec" disabled="@(busca.Pagina.Pagina <= 1)" @onclick="() => IrParaAsync(busca.Pagina.Pagina - 1)">Anterior</button>
-                <span>Página @busca.Pagina.Pagina de @busca.Pagina.TotalDePaginas</span>
-                <button type="button" class="btn btn-sec" disabled="@(busca.Pagina.Pagina >= busca.Pagina.TotalDePaginas)" @onclick="() => IrParaAsync(busca.Pagina.Pagina + 1)">Próxima</button>
-            </nav>
-        }
+        <Paginas Atual="busca.Pagina.Pagina" Total="busca.Pagina.TotalDePaginas" IrPara="IrParaAsync" />
     }
 }
 
@@ -170,17 +159,13 @@ else
 
     private Task PrimeiraPaginaAsync() => IrParaAsync(1);
 
-    private Task MudarMesAsync(int meses)
+    private Task MudarMesAsync(DateOnly? mes)
     {
-        filtro.Mes = filtro.Mes!.Value.AddMonths(meses);
+        filtro.Mes = mes;
         return IrParaAsync(1);
     }
 
-    private Task MudarPeriodoAsync(ChangeEventArgs e)
-    {
-        filtro.Mes = e.Value?.ToString() == "todos" ? null : Calendario.Hoje;
-        return IrParaAsync(1);
-    }
+    private Task MudarPeriodoAsync(ChangeEventArgs e) => MudarMesAsync(e.Value?.ToString() == "todos" ? null : Calendario.Hoje);
 
     private Task IrParaAsync(int numero)
     {

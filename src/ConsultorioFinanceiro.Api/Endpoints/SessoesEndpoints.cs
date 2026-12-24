@@ -14,7 +14,8 @@ public static class SessoesEndpoints
 
     private static readonly Expression<Func<Sessao, SessaoResponse>> Resposta = s => new SessaoResponse(
         s.Id, s.PacienteId, s.Paciente!.Nome, s.Data, s.Modalidade, s.Tipo, s.Situacao, s.Guia,
-        s.ValorCentavos, s.Percentual, s.BrutoCentavos, s.DescontoCentavos, s.LiquidoCentavos);
+        s.ValorCentavos, s.Percentual, s.BrutoCentavos, s.DescontoCentavos, s.LiquidoCentavos,
+        s.Cobranca == null ? null : s.Cobranca.Id, s.Cobranca == null ? 0 : s.Cobranca.Alocacoes.Sum(a => a.ValorCentavos));
 
     public static void MapSessoes(this IEndpointRouteBuilder app)
     {
@@ -87,6 +88,7 @@ public static class SessoesEndpoints
             : (pedido.ValorCentavos ?? paciente.ValorCentavos ?? 0, 0);
         sessao.Definir(pedido.Situacao!.Value, SemValorPorSessao(sessao) ? 0 : valor, percentual);
         db.Sessoes.Add(sessao);
+        await AjustarCobrancaAsync(sessao, paciente, mudouData: true, db, ct);
         await db.SaveChangesAsync(ct);
         return TypedResults.Created($"/api/sessoes/{sessao.Id}", await LerAsync(sessao.Id, db, ct));
     }
@@ -94,14 +96,19 @@ public static class SessoesEndpoints
     private static async Task<Results<Ok<SessaoResponse>, ValidationProblem, ProblemHttpResult>> Corrigir(
         int id, SessaoRequest pedido, FinanceiroDbContext db, Calendario calendario, CancellationToken ct)
     {
-        if (await db.Sessoes.FindAsync([id], ct) is not { } sessao)
+        await using var transacao = await db.Database.BeginTransactionAsync(ct); // ninguém aloca pagamento entre conferir e gravar
+        var sessao = await db.Sessoes.Include(s => s.Paciente).Include(s => s.Cobranca!.Alocacoes).SingleOrDefaultAsync(s => s.Id == id, ct);
+        if (sessao is null)
             return NaoEncontrada();
+        if (sessao.Cobranca?.Recebido > 0)
+            return JaPaga();
         if (pedido.PacienteId != sessao.PacienteId)
             return Respostas.Invalido(nameof(pedido.PacienteId), "O paciente da sessão não pode ser trocado. Exclua a sessão e registre de novo.");
         if (Conferir(pedido, sessao.Modalidade, calendario) is { } erro) // a modalidade da época, não a do cadastro de hoje
             return erro;
 
-        var mudouReferencia = sessao.Data != pedido.Data || sessao.Tipo != pedido.Tipo;
+        var mudouData = sessao.Data != pedido.Data;
+        var mudouReferencia = mudouData || sessao.Tipo != pedido.Tipo;
         (sessao.Data, sessao.Tipo) = (pedido.Data!.Value, pedido.Tipo);
         var (valor, percentual) = (sessao.ValorCentavos, sessao.Percentual);
         if (sessao.Modalidade.EhConvenio())
@@ -114,7 +121,9 @@ public static class SessoesEndpoints
             valor = pedido.ValorCentavos ?? valor;
         }
         sessao.Definir(pedido.Situacao!.Value, valor, percentual);
+        await AjustarCobrancaAsync(sessao, sessao.Paciente!, mudouData, db, ct);
         await db.SaveChangesAsync(ct);
+        await transacao.CommitAsync(ct);
         return TypedResults.Ok((await LerAsync(id, db, ct))!);
     }
 
@@ -130,8 +139,37 @@ public static class SessoesEndpoints
         return TypedResults.Ok((await LerAsync(id, db, ct))!);
     }
 
-    private static async Task<Results<NoContent, ProblemHttpResult>> Excluir(int id, FinanceiroDbContext db, CancellationToken ct) =>
-        await db.Sessoes.Where(s => s.Id == id).ExecuteDeleteAsync(ct) > 0 ? TypedResults.NoContent() : NaoEncontrada();
+    private static async Task<Results<NoContent, ProblemHttpResult>> Excluir(int id, FinanceiroDbContext db, CancellationToken ct)
+    {
+        await using var transacao = await db.Database.BeginTransactionAsync(ct);
+        if (await db.Alocacoes.AnyAsync(a => a.Cobranca!.SessaoId == id, ct))
+            return JaPaga();
+        var excluidas = await db.Sessoes.Where(s => s.Id == id).ExecuteDeleteAsync(ct); // a cobrança sai junto
+        await transacao.CommitAsync(ct);
+        return excluidas > 0 ? TypedResults.NoContent() : NaoEncontrada();
+    }
+
+    /// <summary>
+    /// Cria, atualiza ou retira a cobrança conforme o valor da sessão. Sem mudar a data, mantém o vencimento, que pode
+    /// ter sido ajustado à mão.
+    /// </summary>
+    private static async Task AjustarCobrancaAsync(Sessao sessao, Paciente paciente, bool mudouData, FinanceiroDbContext db, CancellationToken ct)
+    {
+        if (sessao.LiquidoCentavos == 0)
+        {
+            if (sessao.Cobranca is { } sobrando)
+                db.Cobrancas.Remove(sobrando);
+            return;
+        }
+        var nova = sessao.Cobranca is null;
+        var cobranca = sessao.Cobranca ??= new() { PacienteId = sessao.PacienteId, Modalidade = sessao.Modalidade };
+        cobranca.ValorCentavos = sessao.LiquidoCentavos;
+        cobranca.Competencia = RegrasDeCobranca.Competencia(sessao.Data);
+        if (nova || mudouData)
+            cobranca.Vencimento = sessao.Modalidade.EhConvenio()
+                ? RegrasDeCobranca.Vencimento(sessao.Data, null, (await db.VencimentosDeConvenio.FindAsync([sessao.Modalidade], ct))?.Dia)
+                : RegrasDeCobranca.Vencimento(sessao.Data, paciente.Periodicidade, paciente.DiaVencimento);
+    }
 
     private static ValidationProblem? Conferir(SessaoRequest pedido, Modalidade modalidade, Calendario calendario)
     {
@@ -159,6 +197,9 @@ public static class SessoesEndpoints
 
     private static Task<SessaoResponse?> LerAsync(int id, FinanceiroDbContext db, CancellationToken ct) =>
         db.Sessoes.AsNoTracking().Where(s => s.Id == id).Select(Resposta).SingleOrDefaultAsync(ct);
+
+    private static ProblemHttpResult JaPaga() =>
+        Respostas.Conflito("Esta sessão já tem pagamento. Desfaça o pagamento antes de corrigir ou excluir.");
 
     private static ProblemHttpResult NaoEncontrada() => Respostas.NaoEncontrado("Sessão não encontrada.");
 }

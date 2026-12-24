@@ -1,0 +1,106 @@
+@page "/recebimentos/feitos"
+@inherits TelaComApi
+@inject Calendario Calendario
+
+<PageTitle>Recebidos · Consultório Financeiro</PageTitle>
+
+<AbasDeRecebimentos />
+
+<SeletorDeMes Mes="filtro.Mes" MesChanged="MudarMesAsync" />
+<div class="filtros filtros-iguais">
+    <label>
+        Data do recebimento
+        <select value="@(filtro.Mes is null ? "todos" : "mes")" @onchange="MudarPeriodoAsync">
+            <option value="mes">Um mês</option>
+            <option value="todos">Todos</option>
+        </select>
+    </label>
+    <label>
+        Convênio
+        <select @bind="filtro.Convenio" @bind:after="PrimeiraPaginaAsync">
+            <option value="">Todos os pagadores</option>
+            @foreach (var m in Enum.GetValues<Modalidade>().Where(m => m.EhConvenio()))
+            {
+                <option value="@m">@Formatos.Nome(m)</option>
+            }
+        </select>
+    </label>
+</div>
+
+@if (Erro is not null)
+{
+    <p class="mensagem-erro" role="alert">@Erro</p>
+}
+@if (busca is null)
+{
+    @if (Erro is null)
+    {
+        <p class="dica" role="status">Carregando…</p>
+    }
+}
+else
+{
+    <dl class="resumo cartao">
+        <div><dt>Recebido</dt><dd>@Formatos.Moeda(busca.RecebidoCentavos)</dd></div>
+        <div><dt>Ainda como crédito</dt><dd>@Formatos.Moeda(busca.CreditoCentavos)</dd></div>
+    </dl>
+    @if (busca.Pagina.Total == 0)
+    {
+        <section class="cartao">
+            <h2>Nenhum recebimento aqui</h2>
+            <p class="dica">Mude o mês ou o filtro, ou registre um recebimento.</p>
+        </section>
+    }
+    else
+    {
+        <p class="dica" role="status">@(busca.Pagina.Total == 1 ? "1 recebimento" : $"{busca.Pagina.Total} recebimentos"), pela data em que o dinheiro entrou.</p>
+        <ul class="lista">
+            @foreach (var r in busca.Pagina.Itens)
+            {
+                <li class="sessao recebimento" @key="r.Id">
+                    <span class="nowrap">@Formatos.Data(r.Data)</span>
+                    <a href="recebimentos/@r.Id">@Formatos.Pagador(r)</a>
+                    <span class="linha">
+                        <span>@Formatos.Cobrancas(r.Cobrancas)</span>
+                        @if (r.CreditoCentavos > 0)
+                        {
+                            <span class="estado">Crédito de @Formatos.Moeda(r.CreditoCentavos)</span>
+                        }
+                    </span>
+                    <span class="valor"><strong>@Formatos.Moeda(r.ValorCentavos)</strong></span>
+                </li>
+            }
+        </ul>
+        <Paginas Atual="busca.Pagina.Pagina" Total="busca.Pagina.TotalDePaginas" IrPara="IrParaAsync" />
+    }
+}
+
+@code {
+    private readonly BuscarRecebimentosRequest filtro = new();
+    private BuscaDeRecebimentosResponse? busca;
+    private int pedidoAtual;
+
+    protected override Task OnInitializedAsync() => MudarMesAsync(Calendario.Hoje);
+
+    private Task PrimeiraPaginaAsync() => IrParaAsync(1);
+
+    private Task MudarMesAsync(DateOnly? mes)
+    {
+        filtro.Mes = mes;
+        return IrParaAsync(1);
+    }
+
+    private Task MudarPeriodoAsync(ChangeEventArgs e) => MudarMesAsync(e.Value?.ToString() == "todos" ? null : Calendario.Hoje);
+
+    private Task IrParaAsync(int numero)
+    {
+        var meu = ++pedidoAtual;
+        filtro.Pagina = numero;
+        return ExecutarAsync(async () =>
+        {
+            var resposta = await Api.GravarAsync<BuscaDeRecebimentosResponse>("api/recebimentos/buscar", filtro);
+            if (meu == pedidoAtual) // uma busca mais antiga pode responder depois
+                busca = resposta;
+        });
+    }
+}

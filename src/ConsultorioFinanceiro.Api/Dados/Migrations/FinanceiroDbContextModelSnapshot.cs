@@ -17,6 +17,106 @@ namespace ConsultorioFinanceiro.Api.Dados.Migrations
 #pragma warning disable 612, 618
             modelBuilder.HasAnnotation("ProductVersion", "10.0.16");
 
+            modelBuilder.Entity("ConsultorioFinanceiro.Api.Dominio.Alocacao", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("CobrancaId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("RecebimentoId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<long>("ValorCentavos")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CobrancaId");
+
+                    b.HasIndex("RecebimentoId", "CobrancaId")
+                        .IsUnique();
+
+                    b.ToTable("Alocacoes", t =>
+                        {
+                            t.HasCheckConstraint("CK_Alocacoes_Valor", "ValorCentavos > 0");
+                        });
+                });
+
+            modelBuilder.Entity("ConsultorioFinanceiro.Api.Dominio.Avaliacao", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("PacienteId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<long>("ValorCentavos")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("PacienteId");
+
+                    b.ToTable("Avaliacoes");
+                });
+
+            modelBuilder.Entity("ConsultorioFinanceiro.Api.Dominio.Cobranca", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int?>("AvaliacaoId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateOnly>("Competencia")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Modalidade")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("PacienteId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int?>("Parcela")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int?>("SessaoId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<long>("ValorCentavos")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateOnly>("Vencimento")
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AvaliacaoId");
+
+                    b.HasIndex("Competencia");
+
+                    b.HasIndex("SessaoId")
+                        .IsUnique();
+
+                    b.HasIndex("Vencimento");
+
+                    b.HasIndex("PacienteId", "Vencimento");
+
+                    b.ToTable("Cobrancas", t =>
+                        {
+                            t.HasCheckConstraint("CK_Cobrancas_Origem", "(SessaoId IS NULL) <> (AvaliacaoId IS NULL)");
+
+                            t.HasCheckConstraint("CK_Cobrancas_Valor", "ValorCentavos > 0");
+                        });
+                });
+
             modelBuilder.Entity("ConsultorioFinanceiro.Api.Dominio.Paciente", b =>
                 {
                     b.Property<int>("Id")
@@ -74,6 +174,43 @@ namespace ConsultorioFinanceiro.Api.Dados.Migrations
                     b.HasIndex("NomeBusca");
 
                     b.ToTable("Pacientes");
+                });
+
+            modelBuilder.Entity("ConsultorioFinanceiro.Api.Dominio.Recebimento", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Convenio")
+                        .HasMaxLength(30)
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateOnly>("Data")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Forma")
+                        .HasMaxLength(30)
+                        .HasColumnType("TEXT");
+
+                    b.Property<int?>("PacienteId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<long>("ValorCentavos")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Data");
+
+                    b.HasIndex("PacienteId");
+
+                    b.ToTable("Recebimentos", t =>
+                        {
+                            t.HasCheckConstraint("CK_Recebimentos_Pagador", "(PacienteId IS NULL) <> (Convenio IS NULL)");
+
+                            t.HasCheckConstraint("CK_Recebimentos_Valor", "ValorCentavos > 0");
+                        });
                 });
 
             modelBuilder.Entity("ConsultorioFinanceiro.Api.Dominio.RegraDeValor", b =>
@@ -240,6 +377,85 @@ namespace ConsultorioFinanceiro.Api.Dados.Migrations
                     b.ToTable("Usuarias");
                 });
 
+            modelBuilder.Entity("ConsultorioFinanceiro.Api.Dominio.VencimentoDeConvenio", b =>
+                {
+                    b.Property<string>("Convenio")
+                        .HasMaxLength(30)
+                        .HasColumnType("TEXT");
+
+                    b.Property<int?>("Dia")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("Convenio");
+
+                    b.ToTable("VencimentosDeConvenio");
+                });
+
+            modelBuilder.Entity("ConsultorioFinanceiro.Api.Dominio.Alocacao", b =>
+                {
+                    b.HasOne("ConsultorioFinanceiro.Api.Dominio.Cobranca", "Cobranca")
+                        .WithMany("Alocacoes")
+                        .HasForeignKey("CobrancaId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("ConsultorioFinanceiro.Api.Dominio.Recebimento", "Recebimento")
+                        .WithMany("Alocacoes")
+                        .HasForeignKey("RecebimentoId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Cobranca");
+
+                    b.Navigation("Recebimento");
+                });
+
+            modelBuilder.Entity("ConsultorioFinanceiro.Api.Dominio.Avaliacao", b =>
+                {
+                    b.HasOne("ConsultorioFinanceiro.Api.Dominio.Paciente", "Paciente")
+                        .WithMany()
+                        .HasForeignKey("PacienteId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Paciente");
+                });
+
+            modelBuilder.Entity("ConsultorioFinanceiro.Api.Dominio.Cobranca", b =>
+                {
+                    b.HasOne("ConsultorioFinanceiro.Api.Dominio.Avaliacao", "Avaliacao")
+                        .WithMany("Parcelas")
+                        .HasForeignKey("AvaliacaoId")
+                        .OnDelete(DeleteBehavior.Cascade);
+
+                    b.HasOne("ConsultorioFinanceiro.Api.Dominio.Paciente", "Paciente")
+                        .WithMany()
+                        .HasForeignKey("PacienteId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("ConsultorioFinanceiro.Api.Dominio.Sessao", "Sessao")
+                        .WithOne("Cobranca")
+                        .HasForeignKey("ConsultorioFinanceiro.Api.Dominio.Cobranca", "SessaoId")
+                        .OnDelete(DeleteBehavior.Cascade);
+
+                    b.Navigation("Avaliacao");
+
+                    b.Navigation("Paciente");
+
+                    b.Navigation("Sessao");
+                });
+
+            modelBuilder.Entity("ConsultorioFinanceiro.Api.Dominio.Recebimento", b =>
+                {
+                    b.HasOne("ConsultorioFinanceiro.Api.Dominio.Paciente", "Paciente")
+                        .WithMany()
+                        .HasForeignKey("PacienteId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("Paciente");
+                });
+
             modelBuilder.Entity("ConsultorioFinanceiro.Api.Dominio.Sessao", b =>
                 {
                     b.HasOne("ConsultorioFinanceiro.Api.Dominio.Paciente", "Paciente")
@@ -249,6 +465,26 @@ namespace ConsultorioFinanceiro.Api.Dados.Migrations
                         .IsRequired();
 
                     b.Navigation("Paciente");
+                });
+
+            modelBuilder.Entity("ConsultorioFinanceiro.Api.Dominio.Avaliacao", b =>
+                {
+                    b.Navigation("Parcelas");
+                });
+
+            modelBuilder.Entity("ConsultorioFinanceiro.Api.Dominio.Cobranca", b =>
+                {
+                    b.Navigation("Alocacoes");
+                });
+
+            modelBuilder.Entity("ConsultorioFinanceiro.Api.Dominio.Recebimento", b =>
+                {
+                    b.Navigation("Alocacoes");
+                });
+
+            modelBuilder.Entity("ConsultorioFinanceiro.Api.Dominio.Sessao", b =>
+                {
+                    b.Navigation("Cobranca");
                 });
 #pragma warning restore 612, 618
         }

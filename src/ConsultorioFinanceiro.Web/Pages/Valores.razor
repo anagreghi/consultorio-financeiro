@@ -28,12 +28,14 @@ else
             {
                 <CartaoDeValor @key="(t.Modalidade, t.Tipo)" Tabela="t" Mudou="CarregarAsync" />
             }
+            <DiaDoConvenio Convenio="convenio.Key" Dia="vencimentos.Find(v => v.Convenio == convenio.Key)?.Dia" />
         </div>
     }
 }
 
 @code {
     private List<TabelaDeValorResponse>? tabelas;
+    private List<VencimentoDoConvenioResponse> vencimentos = [];
     private string? erro;
 
     protected override Task OnInitializedAsync() => CarregarAsync();
@@ -43,7 +45,11 @@ else
         erro = null;
         try
         {
-            await Acesso.ProtegidoAsync(async () => tabelas = await Api.LerAsync<List<TabelaDeValorResponse>>("api/valores"));
+            await Acesso.ProtegidoAsync(async () =>
+            {
+                vencimentos = await Api.LerAsync<List<VencimentoDoConvenioResponse>>("api/valores/vencimentos");
+                tabelas = await Api.LerAsync<List<TabelaDeValorResponse>>("api/valores");
+            });
         }
         catch (FalhaDaApiException e)
         {

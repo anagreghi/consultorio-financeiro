@@ -18,12 +18,24 @@ else
         <h2>@sessao.Paciente</h2>
         <Etiqueta Modalidade="sessao.Modalidade" />
     </div>
-    <FormularioDeSessao Campos="campos" Modalidade="sessao.Modalidade" ValorDoConvenio="ValorDoConvenio"
-                        Salvar="SalvarAsync" Ocupado="ocupado" Erro="@erro">
-        <Acoes>
-            <button type="button" class="btn-texto" disabled="@ocupado" @onclick="ExcluirAsync">@(confirmando ? "Confirmar: excluir de vez" : "Excluir sessão")</button>
-        </Acoes>
-    </FormularioDeSessao>
+    @if (sessao.CobrancaId is { } cobranca)
+    {
+        <p class="@(sessao.RecebidoCentavos > 0 ? "aviso aviso-atencao" : "aviso")">
+            @(sessao.RecebidoCentavos > 0
+                ? $"Esta sessão já recebeu {Formatos.Moeda(sessao.RecebidoCentavos)}. Para corrigir ou excluir, desfaça o pagamento antes."
+                : "Ainda não paga.")
+            <a href="recebimentos/cobranca/@cobranca">Ver cobrança</a>
+        </p>
+    }
+    @if (sessao.RecebidoCentavos == 0)
+    {
+        <FormularioDeSessao Campos="campos" Modalidade="sessao.Modalidade" ValorDoConvenio="ValorDoConvenio"
+                            Salvar="SalvarAsync" Ocupado="ocupado" Erro="@erro">
+            <Acoes>
+                <button type="button" class="btn-texto" disabled="@ocupado" @onclick="ExcluirAsync">@(confirmando ? "Confirmar: excluir de vez" : "Excluir sessão")</button>
+            </Acoes>
+        </FormularioDeSessao>
+    }
 }
 
 @code {

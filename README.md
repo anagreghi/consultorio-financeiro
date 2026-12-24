@@ -3,8 +3,8 @@
 Sistema web de **controle financeiro e registro de atendimentos** para uma psicóloga autônoma, no computador e no
 celular. Uso individual: uma única usuária.
 
-**Situação:** fase 3 de 7. Já funcionam o login, o cadastro de pacientes, os valores dos convênios com reajuste por data e
-o registro de sessões, com faltas e guias. Os recebimentos entram na fase 4.
+**Situação:** fase 4 de 7. Já funcionam o login, o cadastro de pacientes, os valores dos convênios com reajuste por data, o
+registro de sessões, com faltas e guias, e os recebimentos. O painel entra na fase 5.
 
 ## Tecnologias
 
@@ -72,6 +72,11 @@ porque fora dele o login só funciona por HTTPS.
 - A sessão guarda uma cópia do valor e do percentual do dia: reajuste ou mudança no cadastro não altera o que já foi
   registrado. Mudar a data ou o tipo de uma sessão de convênio busca o valor da nova data
 - Faltas, valor zero e estados da guia ficam em `RegrasDeSessao`, no projeto `Contratos`
+- Cada sessão com valor e cada parcela de avaliação vira uma cobrança. Pendente, paga em parte, paga e em atraso são
+  calculados a partir dos pagamentos e do vencimento, nunca gravados
+- A competência é o mês do atendimento, ou o do vencimento, no caso da parcela. A data do recebimento é outro campo
+- O vencimento padrão fica em `RegrasDeCobranca`, no projeto `Contratos`: mês seguinte, no dia combinado ou no último
+- Um recebimento pode pagar várias cobranças. O que sobra é crédito de quem pagou
 - "Hoje" segue o fuso `America/Sao_Paulo`, em `Calendario`
 
 ## Configuração
@@ -107,5 +112,6 @@ O comando mostra uma senha provisória, encerra os acessos abertos e obriga a tr
 - No máximo 5 tentativas de senha por minuto, por IP
 - Respostas da API com `Cache-Control: no-store`
 - Paciente não é apagado, só inativado. A busca por nome vai no corpo do pedido, para o nome não aparecer em URLs nem logs
+- Paciente, valor e cobrança nunca vão por extenso no endereço das telas, só o número do registro
 - As chaves do login ficam sem criptografia própria em `/data`: quem lê esse disco lê também o banco, então o acesso a
   ele deve ser restrito

@@ -1,5 +1,4 @@
 @page "/sessoes/nova"
-@implements IDisposable
 @inject ClienteApi Api
 @inject EstadoDeAcesso Acesso
 @inject Calendario Calendario
@@ -19,38 +18,11 @@
 
 @if (paciente is null)
 {
-    <div class="filtros">
-        <label class="largo">
-            Quem foi atendido?
-            <input type="search" value="@busca" @oninput="Digitar" placeholder="Buscar por nome" autocomplete="off" maxlength="120" />
-        </label>
-    </div>
     @if (erro is not null)
     {
         <p class="mensagem-erro" role="alert">@erro</p>
     }
-    @if (opcoes is null)
-    {
-        @if (erro is null)
-        {
-            <p class="dica" role="status">Carregando…</p>
-        }
-    }
-    else if (opcoes.Count == 0)
-    {
-        <p class="dica" role="status">Nenhum paciente ativo encontrado. <a href="pacientes/novo">Cadastrar paciente</a></p>
-    }
-    else
-    {
-        <ul class="lista" aria-label="Pacientes">
-            @foreach (var p in opcoes)
-            {
-                <li @key="p.Id">
-                    <button type="button" class="pessoa" @onclick="() => Escolher(p)">@p.Nome <Etiqueta Modalidade="p.Modalidade" /></button>
-                </li>
-            }
-        </ul>
-    }
+    <BuscaDePaciente Rotulo="Quem foi atendido?" SoAtivos Escolhido="Escolher" />
 }
 else
 {
@@ -67,48 +39,18 @@ else
 }
 
 @code {
-    private IReadOnlyList<PacienteResumo>? opcoes;
     private List<TabelaDeValorResponse> tabelas = [];
     private PacienteResumo? paciente;
     private SessaoRequest campos = new();
     private SessaoResponse? registrada;
-    private string? busca, erro;
+    private string? erro;
     private bool ocupado;
-    private int pedidoAtual;
     private DateOnly? ultimaData; // quem lança vários atendimentos atrasados repete a mesma data
-    private CancellationTokenSource? espera;
 
     protected override Task OnInitializedAsync() => ExecutarAsync(async () =>
     {
         tabelas = await Api.LerAsync<List<TabelaDeValorResponse>>("api/valores");
-        await ListarAsync();
     });
-
-    private async Task ListarAsync()
-    {
-        var meu = ++pedidoAtual;
-        var lista = string.IsNullOrWhiteSpace(busca)
-            ? await Api.LerAsync<List<PacienteResumo>>("api/pacientes/recentes")
-            : (await Api.GravarAsync<PaginaResponse<PacienteResumo>>("api/pacientes/buscar", new BuscarPacientesRequest { Nome = busca, Ativo = true })).Itens;
-        if (meu == pedidoAtual) // uma busca mais antiga pode responder depois
-            opcoes = lista;
-    }
-
-    private async Task Digitar(ChangeEventArgs e)
-    {
-        busca = e.Value?.ToString();
-        espera?.Cancel();
-        espera = new();
-        try
-        {
-            await Task.Delay(300, espera.Token);
-        }
-        catch (OperationCanceledException)
-        {
-            return;
-        }
-        await ExecutarAsync(ListarAsync);
-    }
 
     private void Escolher(PacienteResumo escolhido)
     {
@@ -137,8 +79,7 @@ else
     {
         registrada = await Api.GravarAsync<SessaoResponse>("api/sessoes", campos);
         ultimaData = registrada.Data;
-        (paciente, busca) = (null, null);
-        await ListarAsync();
+        paciente = null;
     });
 
     private async Task ExecutarAsync(Func<Task> acao)
@@ -154,6 +95,4 @@ else
         }
         ocupado = false;
     }
-
-    public void Dispose() => espera?.Cancel();
 }
