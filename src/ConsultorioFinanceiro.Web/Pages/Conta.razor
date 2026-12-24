@@ -1,0 +1,18 @@
+@page "/conta"
+@inject EstadoDeAcesso Acesso
+
+<PageTitle>Conta · Consultório Financeiro</PageTitle>
+
+<h1>Conta</h1>
+<div class="grade">
+    <section class="cartao">
+        <h2>Trocar a senha</h2>
+        <FormularioDeSenha />
+    </section>
+    <section class="cartao">
+        <h2>Acesso neste aparelho</h2>
+        <p>Você entrou como <strong>@Acesso.Atual?.Usuario</strong>.</p>
+        <p class="dica">O acesso termina depois de 8 horas sem uso. Em um computador compartilhado, saia ao terminar.</p>
+        <BotaoSair />
+    </section>
+</div>

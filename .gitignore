@@ -1,0 +1,16 @@
+bin/
+obj/
+.vs/
+*.user
+TestResults/
+
+# banco e chaves de login: nunca vão para o git
+dados/
+*.db
+*.db-shm
+*.db-wal
+
+# instruções locais de assistentes
+CLAUDE.md
+AGENTS.md
+.claude/

@@ -1,0 +1,35 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  testes:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+      - run: dotnet test ConsultorioFinanceiro.slnx -c Release
+
+  docker:
+    runs-on: ubuntu-latest
+    needs: testes
+    steps:
+      - uses: actions/checkout@v7
+      - run: docker build -t consultorio-financeiro .
+      - name: A imagem sobe e entrega o site
+        run: |
+          docker run -d --name app -p 8080:8080 consultorio-financeiro
+          curl --retry 20 --retry-delay 1 --retry-all-errors -fsS http://localhost:8080/health
+          curl -fsS http://localhost:8080/ | grep -q 'id="app"'
+          curl -fsS -o /dev/null http://localhost:8080/_framework/blazor.webassembly.js
+          curl -fsS -o /dev/null http://localhost:8080/_framework/dotnet.js
+      - if: failure()
+        run: docker logs app

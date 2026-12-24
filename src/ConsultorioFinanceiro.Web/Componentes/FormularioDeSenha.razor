@@ -1,0 +1,67 @@
+@inject EstadoDeAcesso Acesso
+
+<EditForm Model="campos" OnValidSubmit="TrocarAsync" class="formulario">
+    <DataAnnotationsValidator />
+    <label>
+        Senha atual
+        <InputText @bind-Value="campos.Atual" type="password" autocomplete="current-password" />
+        <ValidationMessage For="() => campos.Atual" />
+    </label>
+    <label>
+        Nova senha
+        <InputText @bind-Value="campos.Nova" type="password" autocomplete="new-password" />
+        <small class="dica">Pelo menos @RegrasDeSenha.Minimo caracteres. Uma frase fácil de lembrar funciona bem.</small>
+        <ValidationMessage For="() => campos.Nova" />
+    </label>
+    <label>
+        Repita a nova senha
+        <InputText @bind-Value="campos.Repetida" type="password" autocomplete="new-password" />
+        <ValidationMessage For="() => campos.Repetida" />
+    </label>
+    @if (erro is not null)
+    {
+        <p class="mensagem-erro" role="alert">@erro</p>
+    }
+    @if (trocada)
+    {
+        <p class="aviso" role="status">Senha trocada. Os outros aparelhos precisam entrar de novo.</p>
+    }
+    <button type="submit" class="btn" disabled="@ocupado">@(ocupado ? "Salvando…" : "Trocar senha")</button>
+</EditForm>
+
+@code {
+    private Campos campos = new();
+    private bool ocupado, trocada;
+    private string? erro;
+
+    private async Task TrocarAsync()
+    {
+        (ocupado, trocada, erro) = (true, false, null);
+        try
+        {
+            await Acesso.TrocarSenhaAsync(new() { SenhaAtual = campos.Atual, NovaSenha = campos.Nova });
+            campos = new();
+            trocada = true;
+        }
+        catch (FalhaDaApiException e)
+        {
+            erro = e.Message;
+        }
+        ocupado = false;
+    }
+
+    private sealed class Campos
+    {
+        [Required(ErrorMessage = "Informe a senha atual.")]
+        public string? Atual { get; set; }
+
+        [Required(ErrorMessage = "Informe a nova senha.")]
+        [StringLength(RegrasDeSenha.Maximo, MinimumLength = RegrasDeSenha.Minimo,
+            ErrorMessage = "A nova senha precisa ter de 10 a 200 caracteres.")]
+        public string? Nova { get; set; }
+
+        [Required(ErrorMessage = "Repita a nova senha.")]
+        [Compare(nameof(Nova), ErrorMessage = "As duas senhas estão diferentes.")]
+        public string? Repetida { get; set; }
+    }
+}

@@ -1,0 +1,26 @@
+@inject EstadoDeAcesso Acesso
+
+<button type="button" class="btn btn-sec" disabled="@ocupado" @onclick="SairAsync">Sair</button>
+@if (erro is not null)
+{
+    <p class="mensagem-erro" role="alert">@erro</p>
+}
+
+@code {
+    private bool ocupado;
+    private string? erro;
+
+    private async Task SairAsync()
+    {
+        (ocupado, erro) = (true, null);
+        try
+        {
+            await Acesso.SairAsync();
+        }
+        catch (FalhaDaApiException e)
+        {
+            erro = e.Message;
+        }
+        ocupado = false;
+    }
+}

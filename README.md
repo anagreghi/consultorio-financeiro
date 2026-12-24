@@ -1,0 +1,97 @@
+# Consultório Financeiro
+
+Sistema web de **controle financeiro e registro de atendimentos** para uma psicóloga autônoma, no computador e no
+celular. Uso individual: uma única usuária.
+
+**Situação:** fase 1 de 7 (base). Já funcionam o login, a troca de senha e a estrutura das telas. O cadastro de
+pacientes e os valores entram na fase 2.
+
+## Tecnologias
+
+C# · .NET 10 · ASP.NET Core Minimal APIs · Blazor WebAssembly · EF Core com SQLite · xUnit · Docker · GitHub Actions
+
+## Estrutura
+
+```
+src/ConsultorioFinanceiro.Api/        API, banco e login; também entrega o site
+src/ConsultorioFinanceiro.Web/        telas (Blazor WebAssembly)
+src/ConsultorioFinanceiro.Contratos/  pedidos e respostas usados pelos dois lados
+tests/ConsultorioFinanceiro.Tests/    testes de integração, com banco isolado e relógio fixo
+```
+
+## Rodar no computador
+
+Requer o [.NET SDK 10](https://dotnet.microsoft.com/download). No primeiro uso, defina a conta inicial (a senha
+precisa ter pelo menos 10 caracteres):
+
+```powershell
+# PowerShell
+$env:Acesso__UsuarioInicial = "seu-usuario"
+$env:Acesso__SenhaInicial = "uma-senha-provisoria"
+dotnet run --project src/ConsultorioFinanceiro.Api
+```
+
+```bash
+# Linux e macOS
+Acesso__UsuarioInicial="seu-usuario" Acesso__SenhaInicial="uma-senha-provisoria" \
+  dotnet run --project src/ConsultorioFinanceiro.Api
+```
+
+Abra http://localhost:5200 e entre. O sistema pede a troca da senha no primeiro acesso. Depois disso as duas variáveis
+não são mais usadas e podem ser removidas. A documentação da API fica em `/docs`, só no ambiente de desenvolvimento.
+
+O banco e as chaves do login ficam em `src/ConsultorioFinanceiro.Api/dados`, fora do git.
+
+## Testes
+
+```bash
+dotnet test
+```
+
+## Rodar com Docker
+
+```bash
+docker build -t consultorio-financeiro .
+docker run -p 8080:8080 -v consultorio-dados:/data \
+  -e ASPNETCORE_ENVIRONMENT=Development \
+  -e Acesso__UsuarioInicial=seu-usuario -e Acesso__SenhaInicial=uma-senha-provisoria \
+  consultorio-financeiro
+```
+
+Abra http://localhost:8080. `Development` é só para testar no próprio computador, sem HTTPS: em produção não o use,
+porque fora dele o login só funciona por HTTPS.
+
+## Configuração
+
+| Variável | Para que serve |
+| --- | --- |
+| `Acesso__UsuarioInicial` e `Acesso__SenhaInicial` | Criam a conta no primeiro início. Ignoradas se já houver uma |
+| `Dados__Pasta` | Onde ficam o banco e as chaves do login. Na imagem Docker, `/data` |
+| `Proxy__Ativo` | `true` quando a hospedagem recebe o HTTPS e repassa HTTP para o contêiner |
+| `Proxy__HeaderIp` | Header em que a hospedagem informa o IP do visitante, usado no limite de tentativas |
+
+A hospedagem precisa de **disco persistente** em `/data` e de **HTTPS**. O passo a passo de publicação, backup e
+restauração será escrito na fase 7.
+
+## Senha esquecida
+
+Não há tela nem e-mail de recuperação. Quem administra a hospedagem executa, com o sistema no ar:
+
+```bash
+docker exec NOME_DO_CONTEINER dotnet ConsultorioFinanceiro.Api.dll redefinir-senha
+```
+
+O comando mostra uma senha provisória, encerra os acessos abertos e obriga a troca na próxima entrada. Sem Docker:
+`dotnet run --project src/ConsultorioFinanceiro.Api -- redefinir-senha`.
+
+## Segurança
+
+- Senha guardada só como hash (`PasswordHasher` do ASP.NET Core)
+- Cookie de acesso `HttpOnly`, `Secure` e `SameSite=Strict`, que vence com 8 horas sem uso
+- Trocar a senha encerra os acessos nos outros aparelhos
+- Toda rota da API exige login por padrão, menos a entrada e `/health`. Os arquivos do site são públicos e não contêm dados
+- Token antifalsificação (CSRF) em todas as rotas que gravam
+- No máximo 5 tentativas de senha por minuto, por IP
+- Respostas da API com `Cache-Control: no-store`
+- As chaves do login ficam sem criptografia própria em `/data`: quem lê esse disco lê também o banco, então o acesso a
+  ele deve ser restrito

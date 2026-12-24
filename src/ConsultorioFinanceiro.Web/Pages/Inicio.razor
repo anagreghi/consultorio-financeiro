@@ -1,0 +1,10 @@
+@page "/"
+@inject EstadoDeAcesso Acesso
+
+<PageTitle>Início · Consultório Financeiro</PageTitle>
+
+<h1>Olá, @Acesso.Atual?.Usuario</h1>
+<section class="cartao vazio">
+    <h2>Ainda não há nada para mostrar</h2>
+    <p class="dica">O cadastro de pacientes e os valores dos atendimentos chegam na próxima etapa.</p>
+</section>

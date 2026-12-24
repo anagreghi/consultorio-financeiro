@@ -1,0 +1,65 @@
+@implements IDisposable
+@inject EstadoDeAcesso Acesso
+
+@if (erro is not null)
+{
+    <TelaCentral Titulo="Sem conexão">
+        <p class="mensagem-erro" role="alert">@erro</p>
+        <button type="button" class="btn" @onclick="CarregarAsync">Tentar de novo</button>
+    </TelaCentral>
+}
+else if (carregando)
+{
+    <p class="carregando-texto" role="status">Carregando…</p>
+}
+else if (Acesso.Atual is null)
+{
+    <TelaDeEntrada />
+}
+else if (Acesso.Atual.DeveTrocarSenha)
+{
+    <PageTitle>Crie sua senha · Consultório Financeiro</PageTitle>
+    <TelaCentral Titulo="Crie sua senha">
+        <p class="dica">Você entrou com uma senha provisória. Escolha a sua para continuar.</p>
+        <FormularioDeSenha />
+        <BotaoSair />
+    </TelaCentral>
+}
+else
+{
+    <Router AppAssembly="@typeof(App).Assembly" NotFoundPage="typeof(Pages.NaoEncontrada)">
+        <Found Context="rota">
+            <RouteView RouteData="@rota" DefaultLayout="@typeof(LayoutPrincipal)" />
+            <FocusOnNavigate RouteData="@rota" Selector="h1" />
+        </Found>
+    </Router>
+}
+
+@code {
+    private bool carregando = true;
+    private string? erro;
+
+    protected override async Task OnInitializedAsync()
+    {
+        Acesso.Mudou += Atualizar;
+        await CarregarAsync();
+    }
+
+    private async Task CarregarAsync()
+    {
+        (carregando, erro) = (true, null);
+        try
+        {
+            await Acesso.CarregarAsync();
+        }
+        catch (FalhaDaApiException e)
+        {
+            erro = e.Message;
+        }
+        carregando = false;
+    }
+
+    private void Atualizar() => InvokeAsync(StateHasChanged);
+
+    public void Dispose() => Acesso.Mudou -= Atualizar;
+}

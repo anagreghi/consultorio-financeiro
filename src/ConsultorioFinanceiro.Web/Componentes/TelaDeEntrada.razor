@@ -1,0 +1,48 @@
+@inject EstadoDeAcesso Acesso
+
+<PageTitle>Entrar · Consultório Financeiro</PageTitle>
+
+<TelaCentral Titulo="Entrar">
+    @if (Acesso.Aviso is not null)
+    {
+        <p class="aviso" role="status">@Acesso.Aviso</p>
+    }
+    <EditForm Model="pedido" OnValidSubmit="EntrarAsync" class="formulario">
+        <DataAnnotationsValidator />
+        <label>
+            Usuário
+            <InputText @bind-Value="pedido.Usuario" autocomplete="username" autocapitalize="none" spellcheck="false" />
+            <ValidationMessage For="() => pedido.Usuario" />
+        </label>
+        <label>
+            Senha
+            <InputText @bind-Value="pedido.Senha" type="password" autocomplete="current-password" />
+            <ValidationMessage For="() => pedido.Senha" />
+        </label>
+        @if (erro is not null)
+        {
+            <p class="mensagem-erro" role="alert">@erro</p>
+        }
+        <button type="submit" class="btn" disabled="@ocupado">@(ocupado ? "Entrando…" : "Entrar")</button>
+    </EditForm>
+</TelaCentral>
+
+@code {
+    private readonly EntrarRequest pedido = new();
+    private bool ocupado;
+    private string? erro;
+
+    private async Task EntrarAsync()
+    {
+        (ocupado, erro) = (true, null);
+        try
+        {
+            await Acesso.EntrarAsync(pedido);
+        }
+        catch (FalhaDaApiException e)
+        {
+            erro = e.Message;
+        }
+        ocupado = false;
+    }
+}

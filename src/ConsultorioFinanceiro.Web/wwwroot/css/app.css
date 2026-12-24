@@ -1,0 +1,108 @@
+:root {
+    --verde: #4f6f5c;
+    --verde-escuro: #3a5446;
+    --verde-claro: #e6efe8;
+    --areia: #f7f3ee;
+    --terracota: #c97b5a;
+    --texto: #2d3a33;
+    --suave: #5d6b63;
+    --borda: #dfe5e0;
+    --borda-campo: #83918a;
+    --erro: #b3412b;
+    --branco: #ffffff;
+    --raio: 16px;
+    --sombra: 0 6px 24px rgba(45, 58, 51, 0.08);
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+body {
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    color: var(--texto); background: var(--areia); line-height: 1.6;
+}
+h1, h2, .marca { font-family: Georgia, "Times New Roman", serif; font-weight: 600; color: var(--verde-escuro); line-height: 1.25; }
+h1 { font-size: 1.8rem; overflow-wrap: anywhere; }
+h2 { font-size: 1.2rem; }
+a { color: var(--verde); }
+button, input { font: inherit; }
+svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+
+:focus-visible { outline: 3px solid var(--terracota); outline-offset: 2px; }
+/* o roteador foca o h1 ao abrir a página, para leitores de tela; não precisa de contorno */
+h1:focus { outline: none; }
+
+/* ---------- botões ---------- */
+.btn {
+    cursor: pointer; border: 2px solid var(--verde); background: var(--verde); color: #fff; font-weight: 600;
+    min-height: 44px; padding: 0.55rem 1.5rem; border-radius: 999px; transition: background 0.2s;
+}
+.btn:hover { background: var(--verde-escuro); border-color: var(--verde-escuro); }
+.btn:disabled { opacity: 0.6; cursor: default; }
+.btn-sec { background: transparent; color: var(--verde); }
+.btn-sec:hover { background: var(--verde-claro); color: var(--verde-escuro); }
+
+/* ---------- blocos ---------- */
+.marca { display: flex; align-items: center; gap: 0.5rem; font-size: 1.1rem; }
+.marca svg { width: 1.4rem; height: 1.4rem; stroke-width: 2.6; }
+.cartao {
+    background: var(--branco); border: 1px solid var(--borda); border-radius: var(--raio);
+    padding: 1.5rem; display: grid; gap: 1rem; align-content: start;
+}
+.cartao > .btn { justify-self: start; }
+.dica { color: var(--suave); font-size: 0.92rem; font-weight: 400; }
+.aviso { background: var(--verde-claro); color: var(--verde-escuro); border-radius: 10px; padding: 0.6rem 0.9rem; }
+.mensagem-erro, .validation-message { color: var(--erro); font-size: 0.92rem; font-weight: 500; }
+
+.formulario { display: grid; gap: 1rem; }
+.formulario label { display: grid; gap: 0.3rem; font-weight: 500; }
+.formulario input {
+    /* 16px: abaixo disso o iPhone aproxima a tela ao tocar no campo */
+    font-size: 1rem; min-height: 44px; padding: 0.55rem 0.9rem; width: 100%;
+    border: 1.5px solid var(--borda-campo); border-radius: 10px; background: var(--branco); color: var(--texto);
+}
+.formulario input.invalid { border-color: var(--erro); }
+
+/* ---------- telas sem menu ---------- */
+.tela-central { min-height: 100vh; min-height: 100dvh; display: grid; place-items: center; padding: 1rem; }
+.tela-central .cartao { width: min(400px, 100%); box-shadow: var(--sombra); padding: 2rem 1.5rem; }
+.tela-central .btn { width: 100%; }
+.carregando-texto { min-height: 100vh; display: grid; place-content: center; color: var(--suave); }
+
+/* ---------- estrutura: menu embaixo no celular ---------- */
+.topo { background: var(--branco); border-bottom: 1px solid var(--borda); padding: 0.9rem 1rem; }
+.conteudo { padding: 1.5rem 1rem calc(6rem + env(safe-area-inset-bottom)); display: grid; gap: 1.25rem; align-content: start; }
+.grade { display: grid; gap: 1.25rem; }
+.menu {
+    position: fixed; inset: auto 0 0; z-index: 20; display: flex; background: var(--branco);
+    border-top: 1px solid var(--borda); padding-bottom: env(safe-area-inset-bottom);
+}
+.menu a {
+    flex: 1; display: grid; justify-items: center; gap: 0.15rem; padding: 0.55rem 0.5rem;
+    color: var(--suave); text-decoration: none; font-size: 0.85rem; font-weight: 500;
+}
+.menu a:focus-visible { outline-offset: -3px; }
+.menu svg { width: 1.5rem; height: 1.5rem; }
+.menu .active { color: var(--verde-escuro); background: var(--verde-claro); font-weight: 700; }
+
+/* ---------- menu lateral no computador ---------- */
+@media (min-width: 860px) {
+    .estrutura { display: grid; grid-template: auto 1fr / 250px 1fr; min-height: 100vh; }
+    .topo { grid-area: 1 / 1; border: 0; border-right: 1px solid var(--borda); padding: 1.5rem 1.25rem; }
+    .menu {
+        grid-area: 2 / 1; position: static; flex-direction: column; gap: 0.3rem;
+        border: 0; border-right: 1px solid var(--borda); padding: 0 0.75rem;
+    }
+    .menu a { flex: none; display: flex; align-items: center; gap: 0.75rem; padding: 0.65rem 0.8rem; border-radius: 10px; font-size: 1rem; }
+    .menu a:hover { background: var(--areia); }
+    .menu a.active { background: var(--verde-claro); }
+    .menu svg { width: 1.3rem; height: 1.3rem; }
+    .conteudo { grid-area: 1 / 2 / 3 / 3; padding: 2.5rem; width: 100%; max-width: 1080px; }
+    .grade { grid-template-columns: 1fr 1fr; align-items: start; }
+}
+
+#blazor-error-ui {
+    display: none; position: fixed; inset: auto 0 0; z-index: 1000; padding: 0.8rem 1.25rem;
+    background: #fbeee7; color: #8a3320; border-top: 1px solid #f0d5c6;
+}
+
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }

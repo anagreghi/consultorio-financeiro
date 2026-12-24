@@ -1,0 +1,10 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/ConsultorioFinanceiro.Api/ConsultorioFinanceiro.Api.csproj" />
+    <Project Path="src/ConsultorioFinanceiro.Contratos/ConsultorioFinanceiro.Contratos.csproj" />
+    <Project Path="src/ConsultorioFinanceiro.Web/ConsultorioFinanceiro.Web.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/ConsultorioFinanceiro.Tests/ConsultorioFinanceiro.Tests.csproj" />
+  </Folder>
+</Solution>

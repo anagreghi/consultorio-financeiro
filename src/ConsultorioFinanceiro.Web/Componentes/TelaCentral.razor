@@ -1,0 +1,12 @@
+<main class="tela-central">
+    <section class="cartao">
+        <Marca />
+        <h1>@Titulo</h1>
+        @ChildContent
+    </section>
+</main>
+
+@code {
+    [Parameter, EditorRequired] public string Titulo { get; set; } = "";
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+}

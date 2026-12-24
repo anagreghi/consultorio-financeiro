@@ -1,0 +1,16 @@
+@inherits LayoutComponentBase
+
+<div class="estrutura">
+    <header class="topo"><Marca /></header>
+    <nav class="menu" aria-label="Principal">
+        <NavLink href="" Match="NavLinkMatch.All">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z" /></svg>
+            Início
+        </NavLink>
+        <NavLink href="conta">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4" /><path d="M4 21c0-4 4-6 8-6s8 2 8 6" /></svg>
+            Conta
+        </NavLink>
+    </nav>
+    <main class="conteudo">@Body</main>
+</div>
