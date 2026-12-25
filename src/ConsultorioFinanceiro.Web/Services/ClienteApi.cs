@@ -14,6 +14,8 @@ public sealed class SemAcessoException(string mensagem) : FalhaDaApiException(me
 /// <summary>A ação é sensível e o servidor quer a senha ou a passkey de novo antes de executá-la.</summary>
 public sealed class ReautenticacaoNecessariaException(string mensagem) : FalhaDaApiException(mensagem);
 
+public sealed record ArquivoBaixado(string Nome, byte[] Conteudo);
+
 /// <summary>Chamadas à API, com o token antifalsificação nas que gravam e os erros traduzidos.</summary>
 public sealed class ClienteApi(HttpClient http)
 {
@@ -30,7 +32,13 @@ public sealed class ClienteApi(HttpClient http)
 
     public Task ApagarAsync(string rota) => EnviarAsync<object?>(HttpMethod.Delete, rota, null);
 
-    private async Task<T> EnviarAsync<T>(HttpMethod metodo, string rota, object? corpo)
+    public Task<ArquivoBaixado> BaixarAsync(string rota, object corpo) => EnviarAsync(HttpMethod.Post, rota, corpo, async conteudo =>
+        new ArquivoBaixado(conteudo.Headers.ContentDisposition?.FileName?.Trim('"') ?? "arquivo", await conteudo.ReadAsByteArrayAsync()));
+
+    private Task<T> EnviarAsync<T>(HttpMethod metodo, string rota, object? corpo) =>
+        EnviarAsync(metodo, rota, corpo, async conteudo => (await conteudo.ReadFromJsonAsync<T>())!);
+
+    private async Task<T> EnviarAsync<T>(HttpMethod metodo, string rota, object? corpo, Func<HttpContent, Task<T>> ler)
     {
         try
         {
@@ -48,7 +56,7 @@ public sealed class ClienteApi(HttpClient http)
             if (resposta.StatusCode == HttpStatusCode.NoContent || resposta is { IsSuccessStatusCode: true, Content.Headers.ContentLength: 0 })
                 return default!;
             if (resposta.IsSuccessStatusCode)
-                return (await resposta.Content.ReadFromJsonAsync<T>())!;
+                return await ler(resposta.Content);
             if (resposta.StatusCode == HttpStatusCode.TooManyRequests)
                 throw new FalhaDaApiException("Muitas tentativas. Aguarde um minuto.");
 

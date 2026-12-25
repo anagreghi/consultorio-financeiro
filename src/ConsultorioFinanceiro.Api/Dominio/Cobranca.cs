@@ -31,6 +31,20 @@ public sealed class Cobranca
 
     /// <summary>Só vale com as alocações carregadas.</summary>
     public long Recebido => Alocacoes.Sum(a => a.ValorCentavos);
+
+    public static Cobranca DaSessao(Sessao sessao, Paciente paciente, int? diaDoConvenio) => new()
+    {
+        PacienteId = sessao.PacienteId,
+        Modalidade = sessao.Modalidade,
+        ValorCentavos = sessao.LiquidoCentavos,
+        Competencia = RegrasDeCobranca.Competencia(sessao.Data),
+        Vencimento = VencimentoPadrao(sessao, paciente, diaDoConvenio),
+    };
+
+    /// <summary>O convênio paga no dia dele; os outros, conforme o combinado no cadastro.</summary>
+    public static DateOnly VencimentoPadrao(Sessao sessao, Paciente paciente, int? diaDoConvenio) => sessao.Modalidade.EhConvenio()
+        ? RegrasDeCobranca.Vencimento(sessao.Data, null, diaDoConvenio)
+        : RegrasDeCobranca.Vencimento(sessao.Data, paciente.Periodicidade, paciente.DiaVencimento);
 }
 
 /// <summary>Avaliação neuropsicológica contratada: entrada e parcelas são cobranças.</summary>

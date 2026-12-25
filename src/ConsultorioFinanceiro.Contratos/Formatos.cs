@@ -1,7 +1,6 @@
 using System.Text.RegularExpressions;
-using ConsultorioFinanceiro.Contratos;
 
-namespace ConsultorioFinanceiro.Web.Services;
+namespace ConsultorioFinanceiro.Contratos;
 
 /// <summary>
 /// Moeda, data e nomes em português, sem depender dos dados de cultura do navegador

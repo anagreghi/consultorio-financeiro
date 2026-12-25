@@ -3,13 +3,13 @@
 Sistema web de **controle financeiro e registro de atendimentos** para uma psicóloga autônoma, no computador e no
 celular. Uso individual: uma única usuária.
 
-**Situação:** fase 5 de 7. Já funcionam o login com passkey ou senha, a troca de senha, o controle das sessões de
+**Situação:** fase 6 de 7. Já funcionam o login com passkey ou senha, a troca de senha, o controle das sessões de
 acesso, o cadastro de pacientes, os valores dos convênios com reajuste por data, o registro de sessões, com faltas e
-guias, os recebimentos e o painel. A importação e a exportação do Excel entram na fase 6.
+guias, os recebimentos, o painel e a importação e a exportação do Excel. Backup, LGPD e publicação entram na fase 7.
 
 ## Tecnologias
 
-C# · .NET 10 · ASP.NET Core Minimal APIs · Blazor WebAssembly · EF Core com SQLite · WebAuthn/FIDO2 (Fido2) ·
+C# · .NET 10 · ASP.NET Core Minimal APIs · Blazor WebAssembly · EF Core com SQLite · ClosedXML · WebAuthn/FIDO2 (Fido2) ·
 Argon2id (libsodium) · xUnit · Docker · GitHub Actions
 
 ## Estrutura
@@ -87,6 +87,27 @@ porque fora dele o login só funciona por HTTPS.
   de hoje e não se sobrepõem. O banco soma por mês e modalidade; `Painel` monta os quadros
 - "Hoje" segue o fuso `America/Sao_Paulo`, em `Calendario`
 
+## Planilhas do Excel
+
+Em **Conta > Importar ou exportar**. Só arquivos .xlsx, de até 5 MB e 20.000 linhas. Leitura e escrita usam o
+[ClosedXML](https://github.com/ClosedXML/ClosedXML) (licença MIT), só em `Planilhas/`.
+
+- **Importar** pacientes e depois sessões, com escolha da aba, da linha dos títulos e das colunas. O sistema sugere as
+  colunas pelos títulos (`CamposDaImportacao`)
+- A prévia confere cada linha com as mesmas regras das telas e mostra o que é novo, repetido ou tem erro, com o número da
+  linha. A gravação confere tudo de novo e acontece em uma transação: com um erro que seja, nada entra
+- **Repetido** é o paciente de mesmo nome, sem contar acentos e maiúsculas, ou a sessão do mesmo paciente no mesmo dia. O
+  registro que já existe nunca é alterado. Duas sessões do paciente no mesmo dia: a segunda se registra na tela
+- O valor da planilha prevalece sobre o da tabela do convênio, com aviso na prévia. O percentual de desconto vem da tabela
+- Sessão com data de recebimento entra como paga. O que o mesmo pagador pagou no mesmo dia, da mesma forma, vira um só
+  recebimento
+- Texto que o sistema não reconhece é erro, nunca um palpite: "falta", sem dizer se cobrada ou abonada, é recusado
+- Parcelas de avaliação e créditos se registram pelas telas. Não há botão para desfazer uma importação: a prévia é a hora de
+  conferir
+- O arquivo enviado não fica guardado no servidor
+- **Exportar** baixa pacientes, sessões, cobranças e recebimentos de um ano ou de todos. As abas Pacientes e Sessões podem ser
+  importadas de volta e servem de modelo
+
 ## Configuração
 
 Tudo por variável de ambiente (ou pelo cofre de segredos da hospedagem). Nenhum valor real vai para o código nem para o
@@ -161,9 +182,8 @@ registro, e a busca por nome vai no corpo do pedido, para o nome não aparecer e
 - **Reautenticação** (senha ou passkey nos últimos 10 minutos) antes de ações sensíveis: trocar a senha, cadastrar ou
   remover passkey e **toda exclusão** (sessão, recebimento, avaliação, reajuste de valor desfeito e pagamento
   desaplicado de uma cobrança). As exclusões usam `Exclusao("...")`, que aplica o filtro `ExigirAutenticacaoRecente()` e
-  grava o evento no registro de segurança; um teste confere que toda rota `DELETE` da API passa pelo filtro. Exportar e
-  mudar dados bancários, quando existirem (a exportação entra na fase 6; hoje o sistema não guarda dados bancários),
-  usam o mesmo filtro. A tela pede a confirmação e repete a ação sozinha.
+  grava o evento no registro de segurança; um teste confere que toda rota `DELETE` da API passa pelo filtro. Exportar a
+  planilha do Excel usa o mesmo filtro. A tela pede a confirmação e repete a ação sozinha.
 - "Sair" apaga o cookie; "**Encerrar todas as sessões**" troca o selo da conta e derruba todos os aparelhos. Trocar a
   senha também encerra os outros aparelhos.
 - Em desenvolvimento (`http://localhost`) os cookies ficam sem o prefixo `__Host-`, que exige HTTPS.
@@ -174,7 +194,7 @@ variável de ambiente ou cofre da hospedagem.
 **5. Registro**: tabela `EventosDeSeguranca`, só-inclusão (gatilhos no banco recusam UPDATE e DELETE), com corrente
 de hashes: cada evento guarda o SHA-256 do anterior mais o próprio conteúdo. Eventos: login ok e com falha (senha ou
 passkey), bloqueio, reautenticação, saída, saída de todos, troca e redefinição de senha, passkey cadastrada e
-removida, e exclusões (só o tipo e o número do registro, nunca nome ou dado do paciente). Guarda data, tipo, usuária, IP e um detalhe curto; nunca senha, token, CPF ou o usuário digitado numa
+removida, importações e exportações do Excel (só as quantidades e o período), e exclusões (só o tipo e o número do registro, nunca nome ou dado do paciente). Guarda data, tipo, usuária, IP e um detalhe curto; nunca senha, token, CPF ou o usuário digitado numa
 tentativa errada (às vezes é a senha no campo errado). A verificação roda a cada início e pelo comando
 `verificar-registro`.
 

@@ -3,6 +3,37 @@
 Além dos testes automáticos, cada fase é percorrida com o sistema rodando, do ponto de vista de quem usa, só com dados
 fictícios. Este arquivo registra o que foi conferido. O aceite final é da usuária.
 
+## Fase 6: Excel, 25/12/2026
+
+**Ambiente:** imagem Docker em modo de produção, com HTTPS, no Chromium em 375 px (celular) e 1280 px (computador), sobre o
+banco da fase 3 com pacientes fictícios. A planilha usada foi criada fora do sistema, com 10 pacientes e 80 sessões
+inventados, títulos na linha 4 e uma linha de total. O percurso foi conduzido por um roteiro automatizado, e as telas foram
+conferidas por imagem.
+
+| Conferido | Resultado |
+| --- | --- |
+| Chega-se às planilhas pela tela Conta | Certo |
+| Sessões antes dos pacientes: cada linha avisa que o paciente não está cadastrado, e não há como importar | Certo |
+| Linha dos títulos encontrada e colunas sugeridas; 10 pacientes importados | Certo |
+| Prévia de 80 sessões, sem a linha de total. Bruto de R$ 8.510,50, líquido de R$ 8.346,06 e recebido de R$ 5.309,80, iguais aos calculados fora do sistema | Certo |
+| Confirmar grava as 80 sessões e junta os pagamentos em 14 recebimentos | Certo |
+| A mesma planilha de novo: 80 repetidas, nada a importar | Certo |
+| Aba com erros: 5 linhas apontadas pelo número, com o motivo, e importação bloqueada | Certo, depois de corrigido |
+| Arquivo que não é planilha é recusado com orientação | Certo |
+| Painel mostra os meses importados | Certo |
+| Exportação do ano baixa o arquivo, que abre em outro programa com datas e valores corretos | Certo |
+| Nenhum nome de paciente nos endereços nem nos registros técnicos | Certo |
+| Percursos das fases 3, 4 e 5 repetidos sobre a versão com o novo login | Certo |
+
+**Tempo com 15.000 sessões em um arquivo**, na máquina de desenvolvimento: prévia em 2,3 s, gravação em 6,4 s e exportação em
+2,1 s. O sistema chegou a usar cerca de 475 MB de memória, o que conta na escolha da hospedagem, na fase 7.
+
+**Corrigido durante a homologação:** mensagens de erro de valor e de tipo de atendimento, que não diziam bem o que fazer; um
+título que quebrava linha no celular.
+
+**Não conferido:** aparelhos reais, Safari, Firefox e o próprio Microsoft Excel. As planilhas foram lidas e abertas com o
+openpyxl.
+
 ## Fase 5: painel, 24/12/2026
 
 **Ambiente:** imagem Docker em modo de produção, com HTTPS, no Chromium em 375 px e 1280 px. O banco veio da fase 3, só com

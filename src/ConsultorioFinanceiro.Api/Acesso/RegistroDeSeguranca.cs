@@ -23,6 +23,8 @@ public static class TiposDeEvento
     public const string PasskeyCadastrada = "passkey-cadastrada";
     public const string PasskeyRemovida = "passkey-removida";
     public const string Exclusao = "exclusao";
+    public const string Exportacao = "exportacao";
+    public const string Importacao = "importacao";
 }
 
 /// <param name="Integro">A corrente está completa e nenhum registro foi alterado.</param>

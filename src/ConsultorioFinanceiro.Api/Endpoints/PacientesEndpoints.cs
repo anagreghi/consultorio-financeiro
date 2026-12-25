@@ -92,12 +92,12 @@ public static class PacientesEndpoints
 
     private static ProblemHttpResult NaoEncontrado() => Respostas.NaoEncontrado("Paciente não encontrado.");
 
-    private static ValidationProblem? ContratoNoFuturo(PacienteRequest pedido, Calendario calendario) =>
+    internal static ValidationProblem? ContratoNoFuturo(PacienteRequest pedido, Calendario calendario) =>
         pedido.ContratoAssinado && pedido.ContratoData > calendario.Hoje
             ? Respostas.Invalido(nameof(pedido.ContratoData), "A data do contrato não pode ser no futuro.")
             : null;
 
-    private static void Preencher(Paciente paciente, PacienteRequest pedido)
+    internal static void Preencher(Paciente paciente, PacienteRequest pedido)
     {
         paciente.Nome = pedido.Nome!.Trim();
         paciente.NomeBusca = Paciente.ParaBusca(paciente.Nome);

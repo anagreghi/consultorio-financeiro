@@ -162,17 +162,19 @@ public static class SessoesEndpoints
                 db.Cobrancas.Remove(sobrando);
             return;
         }
-        var nova = sessao.Cobranca is null;
-        var cobranca = sessao.Cobranca ??= new() { PacienteId = sessao.PacienteId, Modalidade = sessao.Modalidade };
+        var dia = sessao.Modalidade.EhConvenio() ? (await db.VencimentosDeConvenio.FindAsync([sessao.Modalidade], ct))?.Dia : null;
+        if (sessao.Cobranca is not { } cobranca)
+        {
+            sessao.Cobranca = Cobranca.DaSessao(sessao, paciente, dia);
+            return;
+        }
         cobranca.ValorCentavos = sessao.LiquidoCentavos;
         cobranca.Competencia = RegrasDeCobranca.Competencia(sessao.Data);
-        if (nova || mudouData)
-            cobranca.Vencimento = sessao.Modalidade.EhConvenio()
-                ? RegrasDeCobranca.Vencimento(sessao.Data, null, (await db.VencimentosDeConvenio.FindAsync([sessao.Modalidade], ct))?.Dia)
-                : RegrasDeCobranca.Vencimento(sessao.Data, paciente.Periodicidade, paciente.DiaVencimento);
+        if (mudouData)
+            cobranca.Vencimento = Cobranca.VencimentoPadrao(sessao, paciente, dia);
     }
 
-    private static ValidationProblem? Conferir(SessaoRequest pedido, Modalidade modalidade, Calendario calendario)
+    internal static ValidationProblem? Conferir(SessaoRequest pedido, Modalidade modalidade, Calendario calendario)
     {
         if (pedido.Data > calendario.Hoje)
             return Respostas.Invalido(nameof(pedido.Data), "A data não pode ser no futuro.");

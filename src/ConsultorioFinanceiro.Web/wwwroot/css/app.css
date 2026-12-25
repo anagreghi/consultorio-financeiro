@@ -244,6 +244,16 @@ summary { cursor: pointer; font-weight: 600; color: var(--verde); min-height: 44
 .historico { list-style: none; }
 .historico li { display: flex; justify-content: space-between; align-items: center; gap: 0.75rem; padding: 0.5rem 0; border-top: 1px solid var(--borda); }
 
+/* ---------- planilhas ---------- */
+.formulario input[type="file"] { padding: 0.45rem; }
+.coluna-da-planilha { min-width: 0; }
+.coluna-da-planilha small { color: var(--suave); font-weight: 400; overflow-wrap: anywhere; }
+.numeros-da-previa { grid-template-columns: repeat(3, 1fr); }
+.linhas { list-style: none; }
+.linhas li { display: grid; gap: 0.15rem; padding: 0.7rem 0; border-top: 1px solid var(--borda); overflow-wrap: anywhere; }
+.linhas small { color: var(--suave); }
+.linhas .atrasado { font-weight: 500; }
+
 /* ---------- passkeys ---------- */
 .alternativa { border-top: 1px solid var(--borda); padding-top: 1rem; }
 .alternativa summary { cursor: pointer; color: var(--verde); font-weight: 600; min-height: 44px; display: flex; align-items: center; }

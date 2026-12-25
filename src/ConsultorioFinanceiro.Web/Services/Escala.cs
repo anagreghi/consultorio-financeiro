@@ -1,3 +1,5 @@
+using ConsultorioFinanceiro.Contratos;
+
 namespace ConsultorioFinanceiro.Web.Services;
 
 /// <summary>Eixo de valores com marcas redondas, a partir do zero.</summary>

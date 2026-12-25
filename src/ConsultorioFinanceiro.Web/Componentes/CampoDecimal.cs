@@ -1,5 +1,5 @@
 using System.Diagnostics.CodeAnalysis;
-using ConsultorioFinanceiro.Web.Services;
+using ConsultorioFinanceiro.Contratos;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Forms;
 using Microsoft.AspNetCore.Components.Rendering;

@@ -14,6 +14,7 @@ builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddSingleton<Calendario>();
 builder.Services.AddSingleton<ClienteApi>();
 builder.Services.AddSingleton<Passkeys>();
+builder.Services.AddSingleton<Arquivos>();
 builder.Services.AddSingleton<EstadoDeAcesso>();
 
 await builder.Build().RunAsync();

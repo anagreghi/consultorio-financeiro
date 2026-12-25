@@ -1,6 +1,5 @@
 using ConsultorioFinanceiro.Api.Dominio;
 using ConsultorioFinanceiro.Contratos;
-using ConsultorioFinanceiro.Web.Services;
 using Microsoft.Extensions.Time.Testing;
 
 namespace ConsultorioFinanceiro.Tests;

@@ -97,7 +97,7 @@ public sealed class SenhaTests : IDisposable
         // parâmetros mais fracos que os atuais (t=1): aceita e pede para refazer
         var sal = RandomNumberGenerator.GetBytes(16);
         var fraco = NSec.Cryptography.PasswordBasedKeyDerivationAlgorithm.Argon2id(new NSec.Cryptography.Argon2Parameters
-            { DegreeOfParallelism = 1, MemorySize = HashDeSenha.MemoriaKiB, NumberOfPasses = 1 })
+        { DegreeOfParallelism = 1, MemorySize = HashDeSenha.MemoriaKiB, NumberOfPasses = 1 })
             .DeriveBytes(Encoding.UTF8.GetBytes("uma senha longa de teste"), sal, 32);
         var antigo = $"$argon2id$v=19$m={HashDeSenha.MemoriaKiB},t=1,p=1${Convert.ToBase64String(sal).TrimEnd('=')}${Convert.ToBase64String(fraco).TrimEnd('=')}";
         Assert.Equal(PasswordVerificationResult.SuccessRehashNeeded, hasher.VerifyHashedPassword(null!, antigo, "uma senha longa de teste"));

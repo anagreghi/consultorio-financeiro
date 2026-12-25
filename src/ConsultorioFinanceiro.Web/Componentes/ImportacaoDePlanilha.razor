@@ -1,0 +1,248 @@
+@inherits TelaComApi
+
+<section class="cartao" aria-labelledby="importar-titulo">
+    <h2 id="importar-titulo">Importar</h2>
+
+    @if (concluida is not null)
+    {
+        <p class="aviso" role="status">
+            @(pedido.Tipo == TipoDeImportacao.Pacientes ? Contar(concluida.Registros, "paciente importado", "pacientes importados") : Contar(concluida.Registros, "sessão importada", "sessões importadas")).
+            @if (concluida.Recebimentos > 0)
+            {
+                <text>@Contar(concluida.Recebimentos, "recebimento registrado", "recebimentos registrados").</text>
+            }
+        </p>
+        <div class="acoes">
+            <button type="button" class="btn" @onclick="Recomecar">Importar outra planilha</button>
+            <a class="btn btn-sec" href="@(pedido.Tipo == TipoDeImportacao.Pacientes ? "pacientes" : "sessoes")">Ver @(pedido.Tipo == TipoDeImportacao.Pacientes ? "pacientes" : "sessões")</a>
+        </div>
+    }
+    else if (previa is not null)
+    {
+        <h3>Confira antes de gravar</h3>
+        <p class="dica">Nada foi gravado ainda. O que já existe no sistema não muda.</p>
+        <dl class="indicadores numeros-da-previa">
+            <div><dt>Novas</dt><dd>@previa.Novas</dd></div>
+            <div><dt>Repetidas</dt><dd>@previa.Repetidas</dd></div>
+            <div><dt>Com erro</dt><dd class="@(previa.ComErro > 0 ? "atrasado" : null)">@previa.ComErro</dd></div>
+        </dl>
+        @if (previa.Ignoradas > 0)
+        {
+            <p class="dica">@Contar(previa.Ignoradas, "linha ficou de fora por não ter", "linhas ficaram de fora por não terem") os dados obrigatórios, como as de total.</p>
+        }
+        @if (pedido.Tipo == TipoDeImportacao.Sessoes && previa.Novas > 0)
+        {
+            <dl class="numeros">
+                <div><dt>Valor bruto</dt><dd>@Formatos.Moeda(previa.BrutoCentavos)</dd></div>
+                <div><dt>Valor líquido</dt><dd>@Formatos.Moeda(previa.LiquidoCentavos)</dd></div>
+                <div><dt>Já recebido</dt><dd>@Formatos.Moeda(previa.RecebidoCentavos)</dd></div>
+            </dl>
+        }
+        @if (previa.ComErro > 0)
+        {
+            <p class="mensagem-erro" role="alert">Corrija @(previa.ComErro == 1 ? "a linha com erro" : "as linhas com erro") na planilha e escolha o arquivo de novo. Enquanto houver erro, nada é importado.</p>
+        }
+        else if (previa.Novas == 0)
+        {
+            <p class="aviso" role="status">Não há nada novo nesta planilha.</p>
+        }
+        <div class="acoes">
+            @if (previa is { ComErro: 0, Novas: > 0 })
+            {
+                <button type="button" class="btn" disabled="@Ocupado" @onclick="ImportarAsync">@(Ocupado ? "Gravando…" : $"Importar {Quantos(previa.Novas)}")</button>
+            }
+            <button type="button" class="btn btn-sec" disabled="@Ocupado" @onclick="() => previa = null">Mudar as colunas</button>
+            <button type="button" class="btn btn-sec" disabled="@Ocupado" @onclick="Recomecar">Escolher outro arquivo</button>
+        </div>
+
+        <div class="filtros">
+            <label class="largo">
+                Mostrar
+                <select @bind="mostrar" @bind:after="() => pagina = 1">
+                    <option value="@SituacaoDaLinha.ComErro">Com erro (@previa.ComErro)</option>
+                    <option value="@SituacaoDaLinha.Nova">Novas (@previa.Novas)</option>
+                    <option value="@SituacaoDaLinha.Repetida">Repetidas (@previa.Repetidas)</option>
+                </select>
+            </label>
+        </div>
+        @if (Mostradas.Count < Total(mostrar))
+        {
+            <p class="dica">Aqui aparecem as primeiras @Mostradas.Count, de @Total(mostrar).</p>
+        }
+        <ul class="linhas">
+            @foreach (var l in Mostradas.Skip((pagina - 1) * PorPagina).Take(PorPagina))
+            {
+                <li @key="l.Linha">
+                    <span><small>Linha @l.Linha</small> <strong>@l.Titulo</strong></span>
+                    @if (l.Detalhe.Length > 0)
+                    {
+                        <span>@l.Detalhe</span>
+                    }
+                    @foreach (var aviso in l.Avisos)
+                    {
+                        <span class="@(l.Situacao == SituacaoDaLinha.ComErro ? "atrasado" : "dica")">@aviso</span>
+                    }
+                </li>
+            }
+        </ul>
+        <Paginas Atual="pagina" Total="(Mostradas.Count + PorPagina - 1) / PorPagina" IrPara="n => pagina = n" />
+    }
+    else
+    {
+        <p class="dica">Use um arquivo .xlsx com uma linha para cada registro. Comece pelos pacientes: as sessões precisam deles cadastrados.</p>
+        <div class="formulario">
+            <Escolhas T="TipoDeImportacao" Titulo="O que importar?" Opcoes="Enum.GetValues<TipoDeImportacao>()"
+                      Nome="@(t => t == TipoDeImportacao.Pacientes ? "Pacientes" : "Sessões")" Valor="pedido.Tipo" ValorChanged="MudarTipoAsync" />
+            <label>
+                Arquivo
+                <InputFile @key="vez" OnChange="EscolherAsync" accept=".xlsx" disabled="@Ocupado" />
+            </label>
+        </div>
+        @if (planilha is not null)
+        {
+            <EditForm Model="pedido" OnSubmit="ConferirAsync" class="formulario">
+                <div class="campos">
+                    <label>
+                        Aba da planilha
+                        <select value="@planilha.Aba" @onchange="MudarAbaAsync" disabled="@Ocupado">
+                            @foreach (var aba in planilha.Abas)
+                            {
+                                <option value="@aba">@aba</option>
+                            }
+                        </select>
+                    </label>
+                    <label>
+                        Linha dos títulos das colunas
+                        <input type="number" inputmode="numeric" min="1" value="@planilha.LinhaDosTitulos" @onchange="MudarTitulosAsync" disabled="@Ocupado" />
+                    </label>
+                </div>
+                <h3>Onde está cada informação?</h3>
+                <p class="dica">@Contar(planilha.Linhas, "linha encontrada", "linhas encontradas") abaixo dos títulos. O sistema sugeriu as colunas pelo título; confira e ajuste.</p>
+                <div class="campos">
+                    @foreach (var campo in CamposDaImportacao.De(pedido.Tipo))
+                    {
+                        var escolhida = pedido.Colunas.GetValueOrDefault(campo.Campo);
+                        <label class="coluna-da-planilha" @key="(pedido.Tipo, campo.Campo)">
+                            @(campo.Nome)@(campo.Obrigatorio ? " (obrigatório)" : "")
+                            <select value="@escolhida" @onchange="e => MudarColuna(campo.Campo, e)">
+                                <option value="0">Não tem na planilha</option>
+                                @foreach (var c in planilha.Colunas)
+                                {
+                                    <option value="@c.Numero">@(c.Titulo.Length > 0 ? c.Titulo : $"Coluna {c.Numero}, sem título")</option>
+                                }
+                            </select>
+                            <small>@(planilha.Colunas.FirstOrDefault(c => c.Numero == escolhida) is { Exemplo.Length: > 0 } col ? $"Exemplo: {col.Exemplo}" : campo.Ajuda)</small>
+                        </label>
+                    }
+                </div>
+                <div class="acoes"><button type="submit" class="btn" disabled="@Ocupado">@(Ocupado ? "Conferindo…" : "Ver a prévia")</button></div>
+            </EditForm>
+        }
+        else if (Ocupado)
+        {
+            <p class="dica" role="status">Lendo a planilha…</p>
+        }
+    }
+    @if (Erro is not null)
+    {
+        <p class="mensagem-erro" role="alert">@Erro</p>
+    }
+</section>
+
+@code {
+    private const int PorPagina = 20;
+
+    private ImportarRequest pedido = new();
+    private PlanilhaResponse? planilha;
+    private PreviaResponse? previa;
+    private ImportacaoResponse? concluida;
+    private SituacaoDaLinha mostrar;
+    private int pagina = 1, vez;
+
+    private List<LinhaDaPrevia> Mostradas => [.. previa!.Linhas.Where(l => l.Situacao == mostrar)];
+
+    private int Total(SituacaoDaLinha situacao) => situacao switch
+    {
+        SituacaoDaLinha.Nova => previa!.Novas,
+        SituacaoDaLinha.Repetida => previa!.Repetidas,
+        _ => previa!.ComErro,
+    };
+
+    private string Quantos(int n) => pedido.Tipo == TipoDeImportacao.Pacientes ? Contar(n, "paciente", "pacientes") : Contar(n, "sessão", "sessões");
+
+    private static string Contar(int n, string um, string varios) => $"{n} {(n == 1 ? um : varios)}";
+
+    private void Recomecar()
+    {
+        (pedido, planilha, previa, concluida, Erro) = (new() { Tipo = pedido.Tipo }, null, null, null, null);
+        vez++; // um campo de arquivo novo, vazio
+    }
+
+    private async Task EscolherAsync(InputFileChangeEventArgs e)
+    {
+        (planilha, pedido.Arquivo) = (null, null);
+        if (e.File.Size > PlanilhaRequest.TamanhoMaximo)
+        {
+            Erro = "O arquivo pode ter até 5 MB.";
+            return;
+        }
+        await ExecutarAsync(async () =>
+        {
+            try
+            {
+                using var memoria = new MemoryStream();
+                await using var arquivo = e.File.OpenReadStream(PlanilhaRequest.TamanhoMaximo);
+                await arquivo.CopyToAsync(memoria);
+                pedido.Arquivo = memoria.ToArray();
+            }
+            catch (Exception ex) when (ex is IOException or Microsoft.JSInterop.JSException)
+            {
+                throw new FalhaDaApiException("Não foi possível abrir o arquivo. Se ele estiver aberto no Excel, feche e tente de novo.", ex);
+            }
+            await LerAsync(null, null);
+        });
+    }
+
+    private async Task MudarTipoAsync(TipoDeImportacao? tipo)
+    {
+        pedido.Tipo = tipo ?? pedido.Tipo;
+        if (pedido.Arquivo is not null)
+            await ExecutarAsync(() => LerAsync(planilha?.Aba, null));
+    }
+
+    private Task MudarAbaAsync(ChangeEventArgs e) => ExecutarAsync(() => LerAsync(e.Value?.ToString(), null));
+
+    private Task MudarTitulosAsync(ChangeEventArgs e) => ExecutarAsync(() =>
+        LerAsync(planilha!.Aba, int.TryParse(e.Value?.ToString(), out var linha) ? linha : null));
+
+    private async Task LerAsync(string? aba, int? titulos)
+    {
+        planilha = await Api.GravarAsync<PlanilhaResponse>("api/planilhas/ler",
+            new PlanilhaRequest { Arquivo = pedido.Arquivo, Tipo = pedido.Tipo, Aba = aba, LinhaDosTitulos = titulos });
+        (pedido.Aba, pedido.LinhaDosTitulos, pedido.Colunas) = (planilha.Aba, planilha.LinhaDosTitulos, new(planilha.Sugestoes));
+    }
+
+    private void MudarColuna(CampoDaPlanilha campo, ChangeEventArgs e)
+    {
+        if (int.TryParse(e.Value?.ToString(), out var coluna) && coluna > 0)
+            pedido.Colunas[campo] = coluna;
+        else
+            pedido.Colunas.Remove(campo);
+    }
+
+    private Task ConferirAsync() => ExecutarAsync(async () =>
+    {
+        previa = await Api.GravarAsync<PreviaResponse>("api/planilhas/previa", new PreviaRequest
+        {
+            Arquivo = pedido.Arquivo, Tipo = pedido.Tipo, Aba = pedido.Aba, LinhaDosTitulos = pedido.LinhaDosTitulos, Colunas = pedido.Colunas,
+        });
+        pagina = 1;
+        mostrar = previa.ComErro > 0 ? SituacaoDaLinha.ComErro : previa.Novas > 0 ? SituacaoDaLinha.Nova : SituacaoDaLinha.Repetida;
+    });
+
+    private Task ImportarAsync() => ExecutarAsync(async () =>
+    {
+        pedido.NovosNaPrevia = previa!.Novas;
+        concluida = await Api.GravarAsync<ImportacaoResponse>("api/planilhas/importar", pedido);
+    });
+}

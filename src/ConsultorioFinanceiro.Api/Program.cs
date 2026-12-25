@@ -2,6 +2,7 @@ using System.Threading.RateLimiting;
 using ConsultorioFinanceiro.Api.Acesso;
 using ConsultorioFinanceiro.Api.Dados;
 using ConsultorioFinanceiro.Api.Endpoints;
+using ConsultorioFinanceiro.Api.Planilhas;
 using ConsultorioFinanceiro.Contratos;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.HttpOverrides;
@@ -22,6 +23,7 @@ builder.Services.AddDataProtection()
     .SetApplicationName("consultorio-financeiro")
     .PersistKeysToFileSystem(new DirectoryInfo(pasta.Chaves));
 builder.AdicionarAcesso();
+builder.Services.AddScoped<Importador>();
 
 builder.Services.AddValidation();
 builder.Services.AddProblemDetails();
@@ -107,6 +109,7 @@ app.MapCobrancas();
 app.MapRecebimentos();
 app.MapAvaliacoes();
 app.MapPainel();
+app.MapPlanilhas();
 app.MapFallback("/api/{**rota}", () => TypedResults.Problem("Rota não encontrada.", statusCode: StatusCodes.Status404NotFound));
 
 // o site: arquivos públicos, sem dados, porque a tela de entrada depende deles

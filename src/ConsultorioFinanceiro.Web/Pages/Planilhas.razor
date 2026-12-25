@@ -1,0 +1,61 @@
+@page "/planilhas"
+@inherits TelaComApi
+@inject Arquivos Arquivos
+@inject Calendario Calendario
+
+<PageTitle>Planilhas · Consultório Financeiro</PageTitle>
+
+<h1>Planilhas do Excel</h1>
+
+<ImportacaoDePlanilha />
+
+<section class="cartao">
+    <h2>Exportar</h2>
+    <p class="dica">Um arquivo com quatro abas: pacientes, sessões, cobranças e recebimentos. O período não muda a aba de pacientes, que vem sempre completa.</p>
+    <EditForm Model="pedido" OnValidSubmit="ExportarAsync" class="formulario">
+        <label>
+            Período
+            <InputSelect @bind-Value="pedido.Ano">
+                <option value="">Todos os anos</option>
+                @for (var a = Calendario.Hoje.Year; a >= primeiroAno; a--)
+                {
+                    <option value="@a">@a</option>
+                }
+            </InputSelect>
+        </label>
+        <p class="aviso aviso-atencao">O arquivo tem nomes, contatos e valores. Guarde-o em um lugar só seu e não o envie sem proteção.</p>
+        <div class="acoes"><button type="submit" class="btn" disabled="@Ocupado">@(Ocupado ? "Preparando…" : "Baixar planilha")</button></div>
+    </EditForm>
+    @if (Erro is not null)
+    {
+        <p class="mensagem-erro" role="alert">@Erro</p>
+    }
+    else if (baixado)
+    {
+        <p class="aviso" role="status">Planilha baixada.</p>
+    }
+</section>
+
+@code {
+    private readonly ExportarRequest pedido = new();
+    private int primeiroAno;
+    private bool baixado;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var hoje = Calendario.Hoje;
+        (primeiroAno, pedido.Ano) = (hoje.Year, hoje.Year);
+        await ExecutarAsync(async () =>
+            primeiroAno = (await Api.LerAsync<PainelResponse>($"api/painel?ano={hoje.Year}")).Anos[0].Inicio.Year);
+    }
+
+    private async Task ExportarAsync()
+    {
+        baixado = false;
+        await ExecutarAsync(() => Acesso.SensivelAsync(async () =>
+        {
+            await Arquivos.SalvarPlanilhaAsync(await Api.BaixarAsync("api/planilhas/exportar", pedido));
+            baixado = true;
+        }));
+    }
+}
